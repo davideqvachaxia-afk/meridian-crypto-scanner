@@ -96,6 +96,7 @@ header::after{content:"";position:absolute;z-index:-1;width:420px;height:420px;r
 h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24px 32px 42px;max-width:1540px}.sidebar,.content,.activeBox{background:linear-gradient(145deg,rgba(23,23,26,.96),rgba(15,15,18,.96));border-color:rgba(255,255,255,.07);border-radius:16px;box-shadow:0 22px 60px rgba(0,0,0,.15)}.sidebar{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto}.save{background:linear-gradient(135deg,#e0bd79,#b78d45);box-shadow:0 8px 22px rgba(201,168,106,.16)}.save:hover{background:linear-gradient(135deg,#efd18c,#c69b4e);transform:translateY(-1px)}.signalCard{background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(13,13,16,.98));border-color:rgba(255,255,255,.08);transition:transform .18s ease,border-color .18s ease}.signalCard:hover{transform:translateY(-2px);border-color:rgba(201,168,106,.38)}.infoBox{background:rgba(8,8,11,.48);border-color:rgba(255,255,255,.07)}
 .sidebar{display:none!important}.container{grid-template-columns:minmax(0,1fr);max-width:1540px}.tabs,#btcLongShortBox,#marketTabs{display:none!important}.marketOverview{margin:0 0 18px}.marketOverviewHead{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px}.marketOverviewHead h3{font-family:var(--serif);font-size:22px;margin:0}.marketOverviewGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.marketCard{background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(13,13,16,.98));border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:14px}.marketCard b{font-family:var(--mono);font-size:12px}.marketPrice{font-family:var(--mono);font-size:16px;margin:12px 0 5px;white-space:nowrap}.marketMeta{font-size:11px;color:var(--muted)}.marketUp{color:var(--up)}.marketDown{color:var(--down)}
 @media(max-width:900px){header{padding:22px 20px 70px}.appNav{left:20px;right:auto;top:74px}.container{grid-template-columns:1fr;padding:16px}.activeGrid{grid-template-columns:1fr}.marketOverviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.scannerHero{min-height:160px}.scannerOrb{width:120px;height:120px;flex-basis:120px}.scannerCore{inset:38px}}
+.chartModal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(11,18,30,.58);backdrop-filter:blur(8px)}.chartModal.open{display:flex}.chartModalCard{width:min(1180px,100%);height:min(760px,calc(100vh - 48px));overflow:hidden;background:#fff;border:1px solid #dbe3ed;border-radius:16px;box-shadow:0 24px 80px rgba(14,35,64,.28)}.chartModalHead{height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;font-weight:700;color:#152235}.chartModalClose{padding:7px 11px;background:#edf3fb;color:#1769e0;border:1px solid #d5e3f6}.chartFrame{width:100%;height:calc(100% - 52px);border:0;display:block}
 </style>
 </head>
 <body>
@@ -106,6 +107,13 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
     <button id="scannerNav" onclick="setAppPage('scanner')">Scanner</button>
   </nav>
 </header>
+
+<div id="chartModal" class="chartModal" role="dialog" aria-modal="true" aria-label="Market chart" onclick="if(event.target===this)closeMarketChart()">
+  <div class="chartModalCard">
+    <div class="chartModalHead"><span id="chartModalTitle">Market chart</span><button class="chartModalClose" onclick="closeMarketChart()">Close</button></div>
+    <iframe id="chartFrame" class="chartFrame" title="Market chart" loading="lazy"></iframe>
+  </div>
+</div>
 
 <div class="container">
   <div class="sidebar">
@@ -2237,9 +2245,19 @@ function renderMarkets(){
     const change=Number(coin.priceChangePercent)||0, cls=change>=0?"green":"red";
     const sign=change>=0?"+":"";
     const bar=Math.min(100,Math.max(8,Math.abs(change)*13));
-    const link=`https://www.binance.com/en/futures/${coin.symbol}`;
-    return `<tr onclick="window.open('${link}','_blank')" style="cursor:pointer" title="Open ${coin.symbol} chart"><td class="marketRank">${index+1}</td><td class="marketSymbol">${coin.symbol.replace("USDT","/USDT")}</td><td class="mono">${tablePrice(coin.lastPrice)}</td><td class="${cls}">${sign}${change.toFixed(2)}%</td><td class="mono">${compactUSD(coin.quoteVolume)}</td><td>${marketSparkline(coin)}</td></tr>`;
+    return `<tr onclick="openMarketChart('${coin.symbol}')" style="cursor:pointer" title="Open ${coin.symbol} chart"><td class="marketRank">${index+1}</td><td class="marketSymbol">${coin.symbol.replace("USDT","/USDT")}</td><td class="mono">${tablePrice(coin.lastPrice)}</td><td class="${cls}">${sign}${change.toFixed(2)}%</td><td class="mono">${compactUSD(coin.quoteVolume)}</td><td>${marketSparkline(coin)}</td></tr>`;
   }).join("");
+}
+function openMarketChart(symbol){
+  const safe=String(symbol||"").replace(/[^A-Z0-9]/g,"");
+  if(!safe) return;
+  document.getElementById("chartModalTitle").textContent=`${safe.replace("USDT","/USDT")} chart`;
+  document.getElementById("chartFrame").src=`https://www.tradingview.com/widgetembed/?symbol=BINANCE%3A${encodeURIComponent(safe)}.P&interval=60&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=F8FAFC&theme=light&style=1&locale=en`;
+  document.getElementById("chartModal").classList.add("open");
+}
+function closeMarketChart(){
+  document.getElementById("chartModal").classList.remove("open");
+  document.getElementById("chartFrame").src="";
 }
 function setAppPage(page){
   const markets=page==="markets";
