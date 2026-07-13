@@ -1,0 +1,30 @@
+services:
+  web:
+    build: .
+    command: ["node", "server.js"]
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+    volumes:
+      - /opt/meridian/data:/app/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  scanner:
+    build: .
+    command: ["node", "scanner-service.js"]
+    env_file: .env
+    environment:
+      DATA_DIR: /app/data
+      SCANNER_WEB_URL: http://web:3000
+    volumes:
+      - /opt/meridian/data:/app/data
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
