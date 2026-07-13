@@ -206,6 +206,13 @@ td:first-child b,.histRow b{font-family:var(--mono)}
   </div>
 </div>
 
+<style>
+  .authNav,.accountPill{position:fixed;top:18px;right:26px;z-index:50;display:flex;align-items:center;gap:9px;font-size:12px}.authNav a{padding:8px 13px;border:1px solid #37332c;color:#ece9e3;text-decoration:none;border-radius:8px}.authNav a:last-child{background:#c9a86a;color:#1a1305;border-color:#c9a86a;font-weight:700}.accountPill{display:none;padding:7px 10px;background:#141416;border:1px solid #37332c;border-radius:999px}.accountPill img{width:24px;height:24px;border-radius:50%}.accountPill button{padding:4px 7px;background:transparent;color:#c9a86a;border:0}.authModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(7,7,9,.78);backdrop-filter:blur(7px)}.authModal.open{display:flex}.authCard{width:min(410px,100%);background:#141416;border:1px solid #37332c;border-radius:16px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}.authCard h2{font-size:30px;margin:0 0 8px}.authClose{position:absolute;right:15px;top:12px;background:transparent;color:#aaa59b;padding:6px 9px}.authCard input{margin-top:9px}.authCard label{margin-top:13px}.authSubmit,.googleButton{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:17px;padding:13px 18px;border-radius:9px;background:#c9a86a;color:#1a1305;font-weight:700;text-decoration:none}.googleButton{margin-top:12px;background:#f5f2ed;color:#161616}.googleG{font-family:Arial;font-size:20px;color:#4285f4}.authSwitch{margin:15px 0 0;color:#aaa59b;font-size:13px}.authSwitch button{padding:0;background:transparent;color:#c9a86a}.authError{color:#e59090;font-size:13px;line-height:1.4;margin-top:12px;min-height:18px}
+</style>
+<div class="authNav" id="authNav"><a href="#login" id="loginOpen">Log in</a><a href="#signup" id="signupOpen">Sign up</a></div>
+<div class="accountPill" id="accountPill"><img id="accountPicture" alt=""><span id="accountName"></span><button id="logoutButton">Log out</button></div>
+<div class="authModal" id="authModal"><div class="authCard"><button class="authClose" id="authClose">×</button><h2 id="authTitle">Welcome back</h2><p class="small muted" id="authSubtitle">Log in to your Meridian account.</p><form id="authForm"><label id="nameLabel">Name<input id="authName" autocomplete="name" required></label><label>Email<input id="authEmail" type="email" autocomplete="email" required></label><label>Password<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required></label><button class="authSubmit" id="authSubmit" type="submit">Log in</button></form><a class="googleButton" id="googleLogin" href="/auth/google"><span class="googleG">G</span> Continue with Google</a><p class="authSwitch" id="authSwitch">New to Meridian? <button type="button">Create an account</button></p><div class="authError" id="authError"></div></div></div>
+
 <script>
 /* =========================================================================
    CRYPTO SCANNER PRO — FUTURES MTF ENGINE
@@ -2741,6 +2748,74 @@ async function boot(){
   setInterval(fetchBtcLongShort, LONGSHORT_REFRESH_MS);
 }
 boot();
+
+async function initializeAuth(){
+  const nav=document.getElementById("authNav");
+  const modal=document.getElementById("authModal");
+  const form=document.getElementById("authForm");
+  const name=document.getElementById("authName");
+  const nameLabel=document.getElementById("nameLabel");
+  const password=document.getElementById("authPassword");
+  const title=document.getElementById("authTitle");
+  const subtitle=document.getElementById("authSubtitle");
+  const submit=document.getElementById("authSubmit");
+  const switcher=document.getElementById("authSwitch");
+  const error=document.getElementById("authError");
+  let mode="login";
+  function chooseMode(next){
+    mode=next; error.textContent="";
+    const signUp=mode==="signup";
+    title.textContent=signUp?"Create your account":"Welcome back";
+    subtitle.textContent=signUp?"Use email and password, or continue with Google.":"Log in to your Meridian account.";
+    nameLabel.style.display=signUp?"block":"none"; name.required=signUp;
+    password.autocomplete=signUp?"new-password":"current-password";
+    submit.textContent=signUp?"Create account":"Log in";
+    switcher.innerHTML=signUp?"Already have an account? <button type=\"button\">Log in</button>":"New to Meridian? <button type=\"button\">Create an account</button>";
+    switcher.querySelector("button").onclick=()=>chooseMode(signUp?"login":"signup");
+  }
+  function open(next){ chooseMode(next); modal.classList.add("open"); }
+  document.getElementById("loginOpen").onclick=(event)=>{event.preventDefault();open("login");};
+  document.getElementById("signupOpen").onclick=(event)=>{event.preventDefault();open("signup");};
+  document.getElementById("authClose").onclick=()=>modal.classList.remove("open");
+  modal.onclick=(event)=>{if(event.target===modal) modal.classList.remove("open");};
+  if(new URLSearchParams(location.search).has("worker")){
+    nav.remove(); modal.remove();
+    document.getElementById("accountPill").remove();
+    return;
+  }
+  chooseMode("login");
+  form.onsubmit=async(event)=>{
+    event.preventDefault(); error.textContent=""; submit.disabled=true;
+    try{
+      const response=await fetch(`/api/auth/${mode}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:name.value,email:document.getElementById("authEmail").value,password:password.value})});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error||"Unable to continue.");
+      location.href="/";
+    }catch(err){error.textContent=err.message;}finally{submit.disabled=false;}
+  };
+  try{
+    const response=await fetch("/api/auth/status");
+    const auth=await response.json();
+    if(!auth.configured){
+      document.getElementById("googleLogin").href="#";
+      document.getElementById("googleLogin").onclick=(event)=>{event.preventDefault();error.textContent="Google sign-in is being configured. Please use email and password for now.";};
+      document.getElementById("googleLogin").style.opacity=".55";
+    }
+    if(!auth.user){
+      if(new URLSearchParams(location.search).get("auth")==="failed"){ open("login"); error.textContent="Google sign-in could not be completed. Please try again."; }
+      return;
+    }
+    nav.style.display="none";
+    const pill=document.getElementById("accountPill");
+    pill.style.display="flex";
+    document.getElementById("accountName").textContent=auth.user.name;
+    if(auth.user.picture) document.getElementById("accountPicture").src=auth.user.picture;
+    document.getElementById("logoutButton").onclick=async()=>{ await fetch("/auth/logout",{method:"POST"}); location.href="/"; };
+  }catch{
+    error.textContent="Unable to check sign-in status. Please refresh the page.";
+  }
+}
+void initializeAuth();
 </script>
 </body>
 </html>
