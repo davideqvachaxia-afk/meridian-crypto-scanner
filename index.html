@@ -336,7 +336,7 @@ const TF_RULES = {
   "5m":{
     fastIntervalMs:45*1000,
     lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
-    rvol:1.8, breakRvol:2.2, nearBuffer:0.3,
+    rvol:1.8, breakRvol:2.2, nearBuffer:0.4,
     clusterTolerance:0.45, touchGap:24,
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
     expiryMs:2*60*60*1000,
@@ -349,7 +349,7 @@ const TF_RULES = {
   "15m":{
     fastIntervalMs:90*1000,
     lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
-    rvol:1.8, breakRvol:2.2, nearBuffer:0.3,
+    rvol:1.8, breakRvol:2.2, nearBuffer:0.4,
     clusterTolerance:0.45, touchGap:24,
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
     expiryMs:4*60*60*1000,
@@ -626,7 +626,7 @@ function allSegments(){
     ...segmentEdge(h, e=>{
       const r=Number(e.rsi);
       if(!isFinite(r)) return null;
-      return r<30?"RSI <30 (oversold)" : r>70?"RSI >70 (overbought)" : "RSI 30-70";
+      return r<=45?"RSI ≤45" : r>=55?"RSI ≥55" : "RSI 45-55";
     }, "RSI at alert"),
   ];
 }
@@ -1405,7 +1405,7 @@ const HTF_ABOVE = { "5m":["15m","1h","4h"], "15m":["1h","4h"], "1h":["4h"], "4h"
 //   15m -> react at 1h / 4h levels
 //   1h  -> react at 4h levels
 //   4h  -> its own levels
-const LEVEL_SOURCE = { "5m":["1h","4h"], "15m":["1h","4h"], "1h":["1h","4h"], "4h":["4h"] };
+const LEVEL_SOURCE = { "5m":["15m","1h","4h"], "15m":["1h","4h"], "1h":["1h","4h"], "4h":["4h"] };
 let BACKTEST_MODE = false; // true only while runBacktest is executing
 
 // ---- BTC LONG/SHORT SENTIMENT ----
@@ -1736,29 +1736,22 @@ function analyzeFast(symbol,tf,candles,levels){
     }
   }
 
-  // ===== RSI CONFIRMATION (same timeframe as the reacting candle) =====
-  // Computed on THIS timeframe's candles (5m alert -> 5m RSI, 1h alert -> 1h
-  // RSI). A long (near support) only fires if the coin is oversold (RSI<30);
-  // a short (near resistance) only if overbought (RSI>70). The two signals must
-  // agree — a bounce is stronger when price is stretched, a rejection stronger
-  // when extended. Hard filter: block if RSI doesn't confirm.
+  // ===== RSI TURNING CONFIRMATION (same timeframe, closed candles only) =====
+  // Near support needs a turning-up RSI at/under 45; near resistance needs a
+  // turning-down RSI at/over 55. Missing RSI history is intentionally non-blocking.
   let alertRsi=null;
   if(alertType==="support" || alertType==="resistance"){
     alertRsi = rsiAt(candles, candles.length-2, 14);  // last CLOSED candle
-    const OVERSOLD=30, OVERBOUGHT=70;
-    if(alertRsi!=null){
-      if(alertType==="support" && alertRsi>=OVERSOLD){
-        logRejection(symbol,tf,{alertType,alertLevel,price},"RSI confirmation",
-          `Long blocked: ${tf} RSI ${alertRsi.toFixed(0)} is not oversold (<${OVERSOLD}) — bounce not confirmed`);
-        alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
-      }else if(alertType==="resistance" && alertRsi<=OVERBOUGHT){
-        logRejection(symbol,tf,{alertType,alertLevel,price},"RSI confirmation",
-          `Short blocked: ${tf} RSI ${alertRsi.toFixed(0)} is not overbought (>${OVERBOUGHT}) — rejection not confirmed`);
+    const prevRsi = rsiAt(candles, candles.length-3, 14);
+    if(alertRsi!=null && prevRsi!=null){
+      const supportConfirmed = alertType==="support" && alertRsi<=45 && alertRsi>prevRsi;
+      const resistanceConfirmed = alertType==="resistance" && alertRsi>=55 && alertRsi<prevRsi;
+      if(!supportConfirmed && !resistanceConfirmed){
+        logRejection(symbol,tf,{alertType,alertLevel,price,rvol},"RSI turning confirmation",
+          `Blocked: ${tf} RSI ${alertRsi.toFixed(0)} did not confirm the required reversal`);
         alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
       }
     }
-    // if RSI can't be computed (too little history), let the signal pass —
-    // don't silently block everything on a data gap.
   }
 
   let confluence=null;
