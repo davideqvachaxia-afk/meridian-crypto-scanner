@@ -31,6 +31,8 @@ h1{margin:0;font-family:var(--serif);font-weight:600;font-size:30px;letter-spaci
 h1 .mark{color:var(--gold)}
 h2{font-family:var(--serif);font-weight:600;letter-spacing:.3px}
 header p{color:var(--muted);margin:6px 0 0;font-size:13px;letter-spacing:.2px}
+.appNav{position:absolute;right:32px;top:25px;display:flex;gap:8px}.appNav button{background:transparent;border:1px solid rgba(255,255,255,.13);color:var(--muted);padding:8px 15px}.appNav button.active{background:var(--gold);border-color:var(--gold);color:#171208}.pageTitle{display:flex;justify-content:space-between;align-items:end;margin:0 0 18px}.pageTitle h2{margin:0;font-size:29px}.pageTitle p{margin:6px 0 0;color:var(--muted)}.marketTableWrap{overflow:auto;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:rgba(12,12,14,.42)}.marketTable{min-width:720px}.marketTable th{background:rgba(255,255,255,.025);cursor:default}.marketTable th:hover{color:var(--muted)}.marketSymbol{font-family:var(--mono);font-weight:600}.marketRank{color:var(--muted-2);width:34px}.scannerLabel{font-family:var(--mono);font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--gold)}
+.scannerHero{min-height:190px;display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 18px;padding:22px 26px;overflow:hidden;position:relative;background:linear-gradient(108deg,rgba(28,25,20,.86),rgba(16,17,21,.88));border:1px solid rgba(201,168,106,.2);border-radius:16px}.scannerHero h2{font-size:30px;margin:6px 0}.scannerHero p{max-width:530px;line-height:1.6;color:var(--muted);margin:0}.scannerOrb{width:155px;height:155px;flex:0 0 155px;position:relative;perspective:650px}.scannerCore{position:absolute;inset:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe7aa,#c9a86a 28%,#4a3820 55%,#141414 72%);box-shadow:0 0 32px rgba(201,168,106,.6),inset -9px -11px 18px rgba(0,0,0,.55);animation:corePulse 2.5s ease-in-out infinite}.scannerRing{position:absolute;inset:11px;border:1px solid rgba(219,187,116,.66);border-radius:50%;transform:rotateX(64deg) rotateZ(20deg);box-shadow:0 0 13px rgba(201,168,106,.2);animation:orbit 4.4s linear infinite}.scannerRing::after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#f3cd7c;box-shadow:0 0 14px #f3cd7c;top:13px;left:23px}.scannerRing.r2{inset:22px;transform:rotateX(64deg) rotateZ(110deg);animation-duration:3.1s;animation-direction:reverse;border-color:rgba(125,169,207,.56)}.scannerRing.r3{inset:0;transform:rotateY(68deg) rotateZ(20deg);animation-duration:6s;border-color:rgba(201,168,106,.25)}.scannerSweep{position:absolute;inset:2px;border-radius:50%;background:conic-gradient(from 0deg,transparent 0deg,transparent 280deg,rgba(242,202,112,.4) 328deg,transparent 360deg);animation:sweep 2.2s linear infinite;mask:radial-gradient(circle,transparent 0 44%,#000 45% 47%,transparent 48%)}@keyframes orbit{to{transform:rotateX(64deg) rotateZ(380deg)}}@keyframes sweep{to{transform:rotate(360deg)}}@keyframes corePulse{50%{box-shadow:0 0 50px rgba(201,168,106,.85),inset -9px -11px 18px rgba(0,0,0,.55);transform:scale(1.07)}}
 .container{display:grid;grid-template-columns:310px 1fr;gap:24px;padding:28px 32px;max-width:1500px;margin:0 auto}
 .sidebar,.content,.activeBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
 label{display:block;margin-top:18px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:600}
@@ -90,13 +92,17 @@ header{position:relative;isolation:isolate;padding:25px 32px 24px;background:lin
 header::after{content:"";position:absolute;z-index:-1;width:420px;height:420px;right:22%;top:-340px;border:1px solid rgba(201,168,106,.16);border-radius:50%;box-shadow:0 0 0 48px rgba(201,168,106,.025),0 0 0 96px rgba(201,168,106,.018)}
 h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24px 32px 42px;max-width:1540px}.sidebar,.content,.activeBox{background:linear-gradient(145deg,rgba(23,23,26,.96),rgba(15,15,18,.96));border-color:rgba(255,255,255,.07);border-radius:16px;box-shadow:0 22px 60px rgba(0,0,0,.15)}.sidebar{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto}.save{background:linear-gradient(135deg,#e0bd79,#b78d45);box-shadow:0 8px 22px rgba(201,168,106,.16)}.save:hover{background:linear-gradient(135deg,#efd18c,#c69b4e);transform:translateY(-1px)}.signalCard{background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(13,13,16,.98));border-color:rgba(255,255,255,.08);transition:transform .18s ease,border-color .18s ease}.signalCard:hover{transform:translateY(-2px);border-color:rgba(201,168,106,.38)}.infoBox{background:rgba(8,8,11,.48);border-color:rgba(255,255,255,.07)}
 .sidebar{display:none!important}.container{grid-template-columns:minmax(0,1fr);max-width:1540px}.tabs,#btcLongShortBox,#marketTabs{display:none!important}.marketOverview{margin:0 0 18px}.marketOverviewHead{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px}.marketOverviewHead h3{font-family:var(--serif);font-size:22px;margin:0}.marketOverviewGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.marketCard{background:linear-gradient(145deg,rgba(24,24,27,.98),rgba(13,13,16,.98));border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:14px}.marketCard b{font-family:var(--mono);font-size:12px}.marketPrice{font-family:var(--mono);font-size:16px;margin:12px 0 5px;white-space:nowrap}.marketMeta{font-size:11px;color:var(--muted)}.marketUp{color:var(--up)}.marketDown{color:var(--down)}
-@media(max-width:900px){header{padding:22px 20px 70px}.container{grid-template-columns:1fr;padding:16px}.activeGrid{grid-template-columns:1fr}.marketOverviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){header{padding:22px 20px 70px}.appNav{left:20px;right:auto;top:74px}.container{grid-template-columns:1fr;padding:16px}.activeGrid{grid-template-columns:1fr}.marketOverviewGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.scannerHero{min-height:160px}.scannerOrb{width:120px;height:120px;flex-basis:120px}.scannerCore{inset:38px}}
 </style>
 </head>
 <body>
 <header>
   <h1>Meridian <span class="mark">·</span> Futures Desk</h1>
   <p>USDⓈ-M perpetuals — reaction-confirmed levels across 5m · 15m · 1h · 4h, sourced from higher timeframes for signals worth watching.</p>
+  <nav class="appNav" aria-label="Main navigation">
+    <button id="marketsNav" class="active" onclick="setAppPage('markets')">Markets</button>
+    <button id="scannerNav" onclick="setAppPage('scanner')">Scanner</button>
+  </nav>
 </header>
 
 <div class="container">
@@ -146,6 +152,15 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
   </div>
 
   <div class="content">
+    <section id="marketsView">
+      <div class="pageTitle">
+        <div><div class="scannerLabel">Futures universe</div><h2>Markets</h2><p>The 400 USDT perpetual markets Meridian monitors continuously.</p></div>
+        <span class="small muted" id="marketsCount">Loading markets…</span>
+      </div>
+      <div class="marketTableWrap">
+        <table class="marketTable"><thead><tr><th>#</th><th>Asset</th><th>Price</th><th>24h change</th><th>24h volume</th><th>Market momentum</th></tr></thead><tbody id="marketsRows"></tbody></table>
+      </div>
+    </section>
     <div class="tabs">
       <div class="tab active" id="tab-live" onclick="setView('live')">Alerts</div>
       <div class="tab" id="tab-history" onclick="setView('history')">History (7d)</div>
@@ -162,10 +177,13 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
     </div>
 
     <div id="liveView">
+      <section class="scannerHero">
+        <div><div class="scannerLabel">Live market intelligence</div><h2>Scanner</h2><p>Confirmed price reactions appear here as they are detected. Open any alert to inspect its chart, key level, RSI, relative volume and timeframe context.</p></div>
+        <div class="scannerOrb" aria-hidden="true"><div class="scannerSweep"></div><div class="scannerRing"></div><div class="scannerRing r2"></div><div class="scannerRing r3"></div><div class="scannerCore"></div></div>
+      </section>
       <div class="activeBox" style="margin-bottom:18px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <h3 style="margin:0">Alerts <span class="small muted">· stay live until take-profit, stop-loss, or invalidation</span></h3>
-          <button class="save" style="width:auto;background:#ef4444;color:#fff;padding:6px 12px" onclick="clearActiveAlerts()">Clear Active Alerts</button>
+          <h3 style="margin:0">Scanner alerts <span class="small muted">· only confirmed market events</span></h3>
         </div>
         <div class="activeGrid" id="activeSignals"></div>
       </div>
@@ -185,7 +203,6 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
             <th onclick="setSort('change')">24h %</th>
             <th onclick="setSort('rvol')">RVOL</th>
             <th>Levels</th>
-            <th>R:R</th>
             <th>Chart</th>
             <th onclick="setSort('detectedAt')">Detected</th>
             <th></th>
@@ -908,6 +925,7 @@ async function refreshAssetPool(initial=false){
     tickerMap={};
     pool.forEach(p=>tickerMap[p.symbol]=p);
     populateSymbolList();
+    renderMarkets();
     if(initial) await primeAllCandles();
   }catch(e){ console.error("pool refresh failed",e); }
 }
@@ -2194,6 +2212,39 @@ function fireAlertFx(row){
 let currentView="live", currentMarket="all", sortKey="detectedAt", sortDir=-1;
 let allRows=[]; const pinned=new Set();
 
+function compactUSD(value){
+  const n=Number(value)||0;
+  if(n>=1e9) return `$${(n/1e9).toFixed(2)}B`;
+  if(n>=1e6) return `$${(n/1e6).toFixed(2)}M`;
+  if(n>=1e3) return `$${(n/1e3).toFixed(1)}K`;
+  return `$${n.toFixed(0)}`;
+}
+function tablePrice(value){
+  const n=Number(value);
+  if(!Number.isFinite(n)) return "—";
+  return n>=1000?`$${n.toLocaleString(undefined,{maximumFractionDigits:2})}`:`$${n.toLocaleString(undefined,{maximumFractionDigits:n>=1?3:5})}`;
+}
+function renderMarkets(){
+  const rows=document.getElementById("marketsRows"), count=document.getElementById("marketsCount");
+  if(!rows) return;
+  if(!assetPool.length){ rows.innerHTML='<tr><td colspan="6" class="muted" style="padding:28px;text-align:center">Loading the futures universe…</td></tr>'; return; }
+  if(count) count.textContent=`${assetPool.length} markets monitored`;
+  rows.innerHTML=assetPool.map((coin,index)=>{
+    const change=Number(coin.priceChangePercent)||0, cls=change>=0?"green":"red";
+    const sign=change>=0?"+":"";
+    const bar=Math.min(100,Math.max(8,Math.abs(change)*13));
+    return `<tr><td class="marketRank">${index+1}</td><td class="marketSymbol">${coin.symbol.replace("USDT","/USDT")}</td><td class="mono">${tablePrice(coin.lastPrice)}</td><td class="${cls}">${sign}${change.toFixed(2)}%</td><td class="mono">${compactUSD(coin.quoteVolume)}</td><td><span class="${cls}" style="display:inline-block;width:${bar}px;max-width:92px;height:4px;border-radius:9px;background:currentColor;opacity:.75"></span></td></tr>`;
+  }).join("");
+}
+function setAppPage(page){
+  const markets=page==="markets";
+  document.getElementById("marketsView").style.display=markets?"":"none";
+  document.getElementById("liveView").style.display=markets?"none":"";
+  document.getElementById("marketsNav").classList.toggle("active",markets);
+  document.getElementById("scannerNav").classList.toggle("active",!markets);
+  if(!markets) renderAll(); else renderMarkets();
+}
+
 function setView(v){
   currentView=v;
   document.getElementById("tab-live").classList.toggle("active",v==="live");
@@ -2469,7 +2520,6 @@ function renderRows(){
       <td class="${r.change>=0?'green':'red'}">${Number(r.change).toFixed(2)}%</td>
       <td class="${r.rvol>=TF_RULES[r.timeframe].rvol?'green':'yellow'}">${r.rvol.toFixed(2)}</td>
       <td>${levelsHTML(r)}</td>
-      <td>${riskHTML(r)}</td>
       <td>${r.chart}</td>
       <td class="small">${r.detectedTime}</td>
       <td><button class="pinBtn" onclick="togglePin('${r.symbol}')">${pinned.has(r.symbol)?'★':'☆'}</button></td>
@@ -2785,6 +2835,7 @@ async function boot(){
   updateEngineStatus();
   await refreshAssetPool(false);   // load the coin pool only, no candle prime, no scan
   renderAll();
+  setAppPage("markets");
   updateEngineStatus();
   renderSizer();                   // position-size calculator
   fetchBtcLongShort();             // BTC long/short sentiment gauge
