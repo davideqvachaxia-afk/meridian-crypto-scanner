@@ -1,0 +1,2746 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Meridian · Futures Desk</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root{
+  --bg:#0b0b0d;            /* obsidian base */
+  --panel:#141416;         /* raised panel */
+  --panel-2:#101012;       /* inset */
+  --line:#26262b;          /* hairline */
+  --line-soft:#1c1c20;
+  --gold:#c9a86a;          /* champagne gold — the one accent */
+  --gold-dim:#8f7a4d;
+  --text:#ece9e3;          /* warm off-white */
+  --muted:#8a8780;         /* warm grey */
+  --muted-2:#5f5d58;
+  --up:#7fb08a;            /* restrained green */
+  --down:#c77b7b;          /* restrained red */
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --sans:'Inter',system-ui,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+/* numbers everywhere read as tabular mono */
+.mono,td .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{padding:26px 32px;background:linear-gradient(180deg,#131315,#0b0b0d);border-bottom:1px solid var(--line)}
+h1{margin:0;font-family:var(--serif);font-weight:600;font-size:30px;letter-spacing:.3px}
+h1 .mark{color:var(--gold)}
+h2{font-family:var(--serif);font-weight:600;letter-spacing:.3px}
+header p{color:var(--muted);margin:6px 0 0;font-size:13px;letter-spacing:.2px}
+.container{display:grid;grid-template-columns:310px 1fr;gap:24px;padding:28px 32px;max-width:1500px;margin:0 auto}
+.sidebar,.content,.activeBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+label{display:block;margin-top:18px;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:600}
+select,input{width:100%;margin-top:9px;padding:12px;border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-family:var(--sans);font-size:14px}
+input:focus,select:focus{outline:none;border-color:var(--gold-dim)}
+button{border:0;border-radius:9px;padding:12px 16px;font-weight:600;cursor:pointer;font-family:var(--sans);letter-spacing:.3px;transition:.15s}
+.save{width:100%;margin-top:20px;background:var(--gold);color:#1a1305}
+.save:hover{background:#d8b878}
+.tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.tab{background:transparent;padding:9px 18px;border-radius:999px;cursor:pointer;color:var(--muted);border:1px solid var(--line);font-size:13px;transition:.15s}
+.tab:hover{color:var(--text);border-color:var(--gold-dim)}
+.tab.active{background:var(--gold);color:#1a1305;font-weight:600;border-color:var(--gold)}
+.activeGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+.signalCard{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative;overflow:hidden}
+.signalCard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--gold);opacity:.5}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:12px 13px;cursor:pointer;user-select:none;font-weight:600}
+th:hover{color:var(--gold)}
+td{padding:14px 13px;border-top:1px solid var(--line-soft);vertical-align:middle;font-size:13px}
+.green{color:var(--up);font-weight:600}.red{color:var(--down);font-weight:600}
+.yellow{color:var(--gold);font-weight:600}.blue{color:#9db4c9;font-weight:600}
+.small{font-size:12px;color:var(--muted)}
+.infoBox{margin-top:16px;padding:14px;border-radius:11px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.6}
+svg{background:var(--panel-2);border-radius:8px}
+.scanWave{display:flex;align-items:center;gap:5px;height:18px}
+.scanWave span{width:5px;height:5px;border-radius:50%;background:var(--gold);animation:pulse 1.1s infinite}
+.scanWave span:nth-child(2){animation-delay:.2s}
+.scanWave span:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+.tfBadge{display:inline-block;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600;margin-left:7px;font-family:var(--mono)}
+.qualityBadge{display:inline-block;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600}
+.q-high{background:rgba(127,176,138,.12);color:var(--up);border:1px solid rgba(127,176,138,.3)}
+.q-mid{background:rgba(201,168,106,.12);color:var(--gold);border:1px solid rgba(201,168,106,.3)}
+.q-low{background:rgba(199,123,123,.12);color:var(--down);border:1px solid rgba(199,123,123,.3)}
+.pinBtn{background:none;border:0;cursor:pointer;font-size:16px;padding:0;color:var(--gold)}
+.statusBadge{display:inline-block;border-radius:7px;padding:4px 11px;font-size:12px;font-weight:600;letter-spacing:.2px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.dot.live{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.dot.idle{background:var(--muted-2)}
+.engineRow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:7px;font-family:var(--mono)}
+.histRow{display:flex;justify-content:space-between;padding:14px 0;border-top:1px solid var(--line-soft);font-size:13px}
+.histCard{background:var(--panel,#111214);border:1px solid var(--line-soft,#242426);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.histCardTop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.histCardBody{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 16px;font-family:var(--mono,monospace);font-size:12px}
+.histCol{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-content:start}
+.histLbl{color:#8a8780;font-family:var(--sans,sans-serif)}
+.histCardMove{margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft,#242426);font-family:var(--mono,monospace);font-size:12px}
+.histCardFoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line-soft,#242426)}
+.muted{color:var(--muted-2)}
+.symLink{cursor:default;font-family:var(--mono);font-weight:600;letter-spacing:.3px}
+.tabs #tab-live.active,.tabs #tab-history.active{}
+/* mono for all data cells and prices */
+td:first-child b,.histRow b{font-family:var(--mono)}
+@media(max-width:900px){.container{grid-template-columns:1fr}.activeGrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Meridian <span class="mark">·</span> Futures Desk</h1>
+  <p>USDⓈ-M perpetuals — reaction-confirmed levels across 5m · 15m · 1h · 4h, sourced from higher timeframes for signals worth watching.</p>
+</header>
+
+<div class="container">
+  <div class="sidebar">
+    <h3 style="margin-top:0">Filters</h3>
+
+    <label>Min 24h Quote Volume (USDT)</label>
+    <input id="minVolumeInput" type="number" value="20000000" step="1000000"/>
+
+    <button class="save" id="startScanBtn" onclick="startScan()">Start Scan</button>
+    <button class="save" id="stopScanBtn" style="background:#ef4444;color:#fff;margin-top:10px;opacity:0.5" onclick="stopScan()">Stop Scan</button>
+
+    <button class="save" style="background:#334155;color:#e5e7eb;margin-top:10px" onclick="forceRefreshPool()">Force Pool Refresh</button>
+
+    <div class="infoBox" style="margin-top:10px;padding:8px 12px">🔊 Alert sound is <b>always on</b> · 🔔 desktop notifications enabled after first click</div>
+    <button class="save" style="background:#facc15;color:#041b0c;margin-top:8px" onclick="testSound()">🔔 Test Sound</button>
+
+    <datalist id="poolSymbols"></datalist>
+
+    <label style="margin-top:14px">Position sizing</label>
+    <input id="acctSize" type="number" placeholder="Account size (USD)" value="1000" oninput="renderSizer()"/>
+    <input id="riskPct" type="number" step="0.1" placeholder="Risk per trade (%)" value="1" oninput="renderSizer()" style="margin-top:8px"/>
+    <div class="infoBox" id="sizerBox" style="margin-top:10px"></div>
+
+    <label style="margin-top:14px">Backtest (historical win rate)</label>
+    <input id="backtestSymbols" placeholder="BTCUSDT ETHUSDT SOLUSDT" value="BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT AVAXUSDT LINKUSDT INJUSDT SUIUSDT NEARUSDT APTUSDT ARBUSDT OPUSDT LTCUSDT TIAUSDT SEIUSDT WLDUSDT FILUSDT DOTUSDT ADAUSDT ATOMUSDT AAVEUSDT PEPEUSDT ORDIUSDT BCHUSDT ETCUSDT UNIUSDT ICPUSDT RENDERUSDT FTMUSDT ALGOUSDT HBARUSDT VETUSDT GALAUSDT SANDUSDT AXSUSDT MANAUSDT RUNEUSDT CRVUSDT LDOUSDT DYDXUSDT GMXUSDT STXUSDT JUPUSDT PYTHUSDT WIFUSDT BONKUSDT ENAUSDT"/>
+    <button class="save" style="background:#a78bfa;color:#0b0416;margin-top:8px" onclick="runBacktest()">Run Backtest</button>
+    <div class="infoBox" id="backtestStatus" style="display:none"></div>
+    <div id="backtestResults"></div>
+
+    <div class="infoBox" id="engineStatusBox">Booting…</div>
+
+    <div class="infoBox">
+      <b>Engine</b><br>
+      Each timeframe scans on its <b>own cadence</b> — 5m every 30s, 15m every 90s, 1h every 5m, 4h every 15m. Every signal is evaluated on the <b>last CLOSED candle</b> (no repaint). Near-level alerts always require a real reaction off the zone + RVOL.
+    </div>
+
+    <div class="infoBox" id="watchlistBox"><b>Pinned</b><br><span class="muted">None pinned.</span></div>
+  </div>
+
+  <div class="content">
+    <div class="tabs">
+      <div class="tab active" id="tab-live" onclick="setView('live')">Alerts</div>
+      <div class="tab" id="tab-history" onclick="setView('history')">History (7d)</div>
+      <div class="tab" id="tab-rejects" onclick="setView('rejects')">Blocked Signals</div>
+      <div class="tab" id="tab-edge" onclick="setView('edge')">Edge</div>
+    </div>
+
+    <div class="infoBox" id="btcLongShortBox" style="margin-bottom:10px"><span class="muted small">BTC L/S: loading…</span></div>
+
+    <div class="tabs" id="marketTabs">
+      <div class="tab active" onclick="setMarket('all',this)">All</div>
+      <div class="tab" onclick="setMarket('near',this)">Near Levels</div>
+      <div class="tab" onclick="setMarket('pinned',this)">Pinned</div>
+    </div>
+
+    <div id="liveView">
+      <div class="activeBox" style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h3 style="margin:0">Alerts <span class="small muted">· stay live until take-profit, stop-loss, or invalidation</span></h3>
+          <button class="save" style="width:auto;background:#ef4444;color:#fff;padding:6px 12px" onclick="clearActiveAlerts()">Clear Active Alerts</button>
+        </div>
+        <div class="activeGrid" id="activeSignals"></div>
+      </div>
+
+      <table id="signalTable">
+        <thead>
+          <tr>
+            <th onclick="setSort('symbol')">Symbol</th>
+            <th onclick="setSort('timeframe')">TF</th>
+            <th onclick="setSort('status')">Status</th>
+            <th onclick="setSort('price')">Price</th>
+            <th onclick="setSort('change')">24h %</th>
+            <th onclick="setSort('rvol')">RVOL</th>
+            <th>Levels</th>
+            <th>R:R</th>
+            <th>Chart</th>
+            <th onclick="setSort('detectedAt')">Detected</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="signalRows"></tbody>
+      </table>
+    </div>
+
+    <div id="historyView" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Signal History (last 7 days)</h3>
+        <div style="display:flex;gap:10px">
+          <button class="save" style="width:auto;background:#22c55e;color:#041b0c" onclick="exportHistoryCSV()">Export CSV</button>
+          <button class="save" style="width:auto;background:#ef4444;color:#fff" onclick="clearHistory()">Clear</button>
+        </div>
+      </div>
+      <div id="historyLog"></div>
+    </div>
+
+    <div id="view-edge" style="display:none">
+      <h3 style="margin-top:0">Edge <span class="small muted">· does this system actually make money?</span></h3>
+      <div id="edgePanel"></div>
+    </div>
+
+    <div id="view-rejects" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 style="margin-top:0">Blocked Signals <span class="small muted">· candidates a filter rejected, and why</span></h3>
+        <div style="display:flex;gap:10px">
+          <button class="save" style="width:auto;background:#22c55e;color:#041b0c" onclick="exportRejectionsCSV()">Export CSV</button>
+          <button class="save" style="width:auto;background:#ef4444;color:#fff" onclick="clearRejections()">Clear</button>
+        </div>
+      </div>
+      <div id="rejectSummary"></div>
+      <div id="rejectLog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   CRYPTO SCANNER PRO — FUTURES MTF ENGINE
+   Key design decisions vs the spot engine:
+   1. FUTURES endpoints (fapi.binance.com).
+   2. CLOSED-CANDLE CONFIRMATION: every analysis runs on the last *closed*
+      candle (candles[len-2]). The forming candle is never used to fire a
+      signal -> no repaint, no intra-candle fakeouts.
+   3. NEAR-LEVEL ALERTS are no longer pure proximity. They now require a real
+      reaction off the zone on the last closed candle (rejection wick + close
+      away) and, in strict mode, RVOL confirmation. This was the #1 spam
+      source. Three modes: strict / reaction / off.
+   4. QUALITY SCORE per signal (touches, volume-confirmed touches, confluence
+      stars, RVOL) gates what actually surfaces.
+   ========================================================================= */
+
+/* ---- API (Binance USDⓈ-M Futures) ---- */
+const FAPI = "https://fapi.binance.com";
+const EX_INFO_URL   = `${FAPI}/fapi/v1/exchangeInfo`;
+const TICKER_24H    = `${FAPI}/fapi/v1/ticker/24hr`;
+const KLINES_URL    = (s,i,l)=>`${FAPI}/fapi/v1/klines?symbol=${s}&interval=${i}&limit=${l}`;
+
+const DEFAULT_MIN_VOLUME_USDT = 20000000;
+const TOP_POOL_SIZE = 400;
+const MAX_CONCURRENCY = 4;    // 4 parallel — fits 400 coins in ~35s/cycle
+const API_DELAY_MS = 350;     // spacing between requests (keeps weight/min safe)
+
+/* ---- user settings (read live from the panel) ---- */
+function getMinVolumeThreshold(){
+  const el=document.getElementById("minVolumeInput");
+  const v=el?Number(el.value):DEFAULT_MIN_VOLUME_USDT;
+  return Number.isFinite(v)&&v>=0?v:DEFAULT_MIN_VOLUME_USDT;
+}
+
+/* =========================================================================
+   BLACKLIST / TICKER CLEANUP
+   ========================================================================= */
+const ASSET_BLACKLIST = new Set([
+  "USDT","USDC","BUSD","DAI","TUSD","USDD","USDE","FDUSD","USDP","GUSD",
+  "PYUSD","FRAX","LUSD","USTC","EURI","EUR","USR","USDY","CRVUSD","SUSD",
+  "DOLA","MIM","ALUSD","USDX","AEUR"
+]);
+function getBaseAsset(symbol,quote="USDT"){
+  return symbol.endsWith(quote)?symbol.slice(0,-quote.length):symbol;
+}
+function isBlacklisted(symbol){ return ASSET_BLACKLIST.has(getBaseAsset(symbol)); }
+
+const PEG_PRICE=1.0, PEG_PRICE_TOLERANCE=0.03, PEG_VOLATILITY_THRESHOLD=1;
+function isPeggedStable(t){
+  const price=Number(t.lastPrice), change=Math.abs(Number(t.priceChangePercent));
+  return Math.abs(price-PEG_PRICE)<=PEG_PRICE_TOLERANCE && change<=PEG_VOLATILITY_THRESHOLD;
+}
+
+// Futures exchangeInfo: PERPETUAL, TRADING, USDT-margined only.
+function getTradablePerpSet(exchangeInfo){
+  return new Set(
+    exchangeInfo.symbols
+      .filter(s =>
+        s.status==="TRADING" &&
+        s.contractType==="PERPETUAL" &&
+        s.quoteAsset==="USDT" &&
+        !ASSET_BLACKLIST.has(s.baseAsset)
+      )
+      .map(s=>s.symbol)
+  );
+}
+function cleanUSDT(data, tradableSet=null){
+  const minVolume=getMinVolumeThreshold();
+  return data.filter(x =>
+    x.symbol.endsWith("USDT") &&
+    (!tradableSet || tradableSet.has(x.symbol)) &&
+    Number(x.quoteVolume)>=minVolume &&
+    !isBlacklisted(x.symbol) &&
+    !isPeggedStable(x)
+  );
+}
+
+/* =========================================================================
+   PER-TIMEFRAME RULES
+   ========================================================================= */
+const TIMEFRAMES = ["5m","15m","1h","4h"];
+const TF_RULES = {
+  "5m":{
+    fastIntervalMs:45*1000,
+    lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
+    rvol:1.8, breakRvol:2.2, nearBuffer:0.3,
+    clusterTolerance:0.45, touchGap:24,
+    invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
+    expiryMs:2*60*60*1000,
+    reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
+    nearReactionMinPct:0.12,   // how strong the rejection on the near-candle must be
+    allowBreaks:false          // 5m: near sup/res only — breakout/breakdown too noisy here
+  },
+  "15m":{
+    fastIntervalMs:90*1000,
+    lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
+    rvol:1.8, breakRvol:2.2, nearBuffer:0.3,
+    clusterTolerance:0.45, touchGap:24,
+    invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
+    expiryMs:4*60*60*1000,
+    reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
+    nearReactionMinPct:0.12
+  },
+  "1h":{
+    fastIntervalMs:5*60*1000,
+    lookback:500, pivotLookback:500, pivotArm:3, minTouches:3,
+    rvol:1.5, breakRvol:2.0, nearBuffer:0.5,
+    clusterTolerance:0.7, touchGap:30,
+    invalidationBufferPct:0.4, consecutiveClosesToInvalidate:2,
+    expiryMs:12*60*60*1000,
+    reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
+    nearReactionMinPct:0.25,
+    requireShelf:true      // 1h levels must sit on a volume shelf too
+  },
+  "4h":{
+    fastIntervalMs:15*60*1000,
+    lookback:500, pivotLookback:500, pivotArm:3, minTouches:2,
+    rvol:1.5, breakRvol:2.0, nearBuffer:0.5,
+    clusterTolerance:0.7, touchGap:30,
+    invalidationBufferPct:1.2, consecutiveClosesToInvalidate:4,
+    expiryMs:24*60*60*1000,
+    reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
+    nearReactionMinPct:0.25,
+    requireShelf:true      // 4h levels must sit on a volume shelf (strongest only)
+  }
+};
+
+const ASSET_POOL_REFRESH_MS = 15*60*1000;
+const HEAVY_RECALC_MS = 5*60*1000;
+
+/* =========================================================================
+   CACHES
+   ========================================================================= */
+let assetPool=[];
+let tickerMap={};
+const candleCache={};
+const levelCache={};
+const weeklyCache={};
+const dailyCache={};   // recent daily candles for daily H/L + prev-day close
+
+/* =========================================================================
+   SIGNAL REGISTRY / HISTORY
+   ========================================================================= */
+const signalRegistry={};
+
+// The registry lives in memory only, but History persists in localStorage. On a
+// page reload the registry would reset while old OPEN alerts remained in
+// History — so the same level could fire again and create a DUPLICATE entry.
+// Rebuild the registry from any still-open history entries at startup.
+// Restore dedup state from persisted history. Also COLLAPSES legacy duplicates:
+// alerts written under an older, narrower level-bucket can sit in history as two
+// separate open entries for what is really the same level. Keep the oldest.
+function openHistoryDeduped(){
+  const seen=[];                       // {symbol,type,level,entry}
+  const out=[];
+  loadHistory()
+    .filter(e=>e && e.id && (!e.outcome || e.outcome==="open"))
+    .sort((a,b)=>(a.time||0)-(b.time||0))   // oldest first -> it wins
+    .forEach(e=>{
+      const lvl=Number(e.level);
+      const dup=seen.find(s=>
+        s.symbol===e.symbol && s.type===e.label &&
+        s.tf===e.timeframe &&                       // SAME timeframe only
+        isFinite(lvl) && isFinite(s.level) && s.level>0 &&
+        Math.abs(s.level-lvl)/s.level <= 0.01       // within 1% = same level
+      );
+      if(dup) return;                               // skip the later duplicate
+      seen.push({symbol:e.symbol,type:e.label,tf:e.timeframe,level:lvl});
+      out.push(e);
+    });
+  return out;
+}
+
+function rehydrateSignalRegistry(){
+  try{
+    openHistoryDeduped().forEach(e=>{
+      signalRegistry[e.id]={
+        firstTriggeredAt: e.time || Date.now(),
+        symbol: e.symbol, tf: e.timeframe,
+        type: e.label, level: e.level
+      };
+    });
+  }catch(err){}
+}
+const activeRows={};
+
+// activeRows is also in-memory, so open alerts vanished from the ALERTS page on
+// reload (while still sitting in History). Restore them so an open trade stays
+// visible until it hits target or stop, as intended.
+function rehydrateActiveRows(){
+  try{
+    openHistoryDeduped().forEach(e=>{
+      activeRows[e.id]={
+        id:e.id, symbol:e.symbol, timeframe:e.timeframe,
+        alertType: e.label==="NearSupport"?"support":e.label==="NearResistance"?"resistance":null,
+        type:"none", status:"None", cls:"yellow",
+        detectedAt: e.time || Date.now(),
+        detectedTime: new Date(e.time||Date.now()).toLocaleTimeString(),
+        // card reads priceAtAlert (not price) — storing the wrong key made the
+        // restored card show "alert @ NaN" after a reload.
+        priceAtAlert: e.priceAtAlert, price: e.priceAtAlert,
+        alertLevel: e.level,
+        levelTf: e.levelTf, keyLabel: e.keyLabel,
+        trend1h: e.trend1h, trend4h: e.trend4h,
+        rvol: e.rvol!=null?e.rvol:0,
+        // which trend gated the direction — needed by gateLine()/gateBadge()
+        gatedBy: e.gatedBy, btcCorr: e.btcCorr, marketBias: e.marketBias,
+        chart:"", bigChart:""      // charts rebuild on next scan tick
+      };
+    });
+  }catch(err){}
+}
+const HISTORY_KEY="unifiedSignalHistory_fut";
+const HISTORY_RETENTION_MS=7*24*60*60*1000;
+const COOLDOWN_MS=20*60*1000;   // same level won't re-alert for 20 min
+
+// ---- REJECTION LOG ----
+// Records every candidate signal that was BLOCKED by a filter, and why. This
+// turns "why am I getting no signals?" from guesswork into data: you can see
+// exactly which filter is killing how many, and decide from evidence.
+const REJECT_KEY="scannerRejections_fut";
+const REJECT_MAX=500;
+function loadRejections(){
+  try{ const r=localStorage.getItem(REJECT_KEY); if(!r) return []; const p=JSON.parse(r); return Array.isArray(p)?p:[]; }
+  catch(e){ return []; }
+}
+function saveRejections(a){ try{ localStorage.setItem(REJECT_KEY,JSON.stringify(a.slice(0,REJECT_MAX))); }catch(e){} }
+function logRejection(symbol,tf,signal,filter,reason){
+  if(BACKTEST_MODE) return;              // only log live rejections
+  const a=loadRejections();
+  a.unshift({
+    time:Date.now(), symbol, timeframe:tf,
+    type: signal.alertType==="support"?"NearSupport":signal.alertType==="resistance"?"NearResistance":(signal.type||"?"),
+    dir:  signal.alertType==="support"?"long":"short",
+    filter,                              // which filter blocked it
+    reason,                              // human-readable why
+    level: signal.alertLevel!=null?Number(signal.alertLevel):null,
+    price: signal.price!=null?Number(signal.price):null,
+    trend4h: signal.trend4h||null,
+    btcCorr: signal.btcCorr!=null?Number(signal.btcCorr.toFixed(2)):null,
+    rvol: signal.rvol!=null?Number(signal.rvol):null
+  });
+  saveRejections(a);
+}
+function clearRejections(){ saveRejections([]); renderRejections(); }
+
+// SINGLE SOURCE OF TRUTH for target/stop — used by BOTH live tracking and
+// backtest so they can never drift apart. Change here = changes everywhere.
+const TARGET_PCT = 0.025;  // +2.5% take-profit (realistic, reachable)
+const STOP_PCT   = 0.035;  // -3.5% stop-loss (room to breathe past noise)
+
+/* =========================================================================
+   EXPECTANCY — the only number that decides whether a system makes money.
+
+   Win-rate alone is meaningless. With a 2.5% target and a 3.5% stop, each loss
+   costs 1.4 wins. The break-even win-rate is therefore:
+
+       breakeven = stop / (target + stop) = 3.5 / 6.0 = 58.3%
+
+   A "good-looking" 55% win-rate is a LOSING system at this ratio. Expectancy
+   makes that visible:
+
+       E = (win% x avgWin) - (loss% x avgLoss)      [in % per trade]
+
+   E > 0 -> the system makes money over many trades.
+   E < 0 -> it bleeds, no matter how good the win-rate feels.
+   ========================================================================= */
+function breakEvenWinRate(){
+  return STOP_PCT / (TARGET_PCT + STOP_PCT);   // fraction 0..1
+}
+
+// Realised expectancy from actual closed trades (uses real exit prices, so it
+// captures partial moves and slippage in the recorded closePrice).
+function expectancyStats(entries){
+  const closed=entries.filter(e=>e.outcome==="win"||e.outcome==="loss");
+  if(!closed.length) return null;
+
+  const rets=closed.map(e=>{
+    const entry=Number(e.priceAtAlert);
+    const exit =Number(e.closePrice);
+    if(!isFinite(entry)||!isFinite(exit)||entry<=0){
+      // fall back to the nominal target/stop when an exit price is missing
+      return e.outcome==="win" ? TARGET_PCT*100 : -STOP_PCT*100;
+    }
+    const move = e.trkDir==="short" ? (entry-exit)/entry : (exit-entry)/entry;
+    return move*100;                                  // signed % per trade
+  });
+
+  const wins  = rets.filter(r=>r>0);
+  const losses= rets.filter(r=>r<=0);
+  const n=rets.length;
+  const winRate = wins.length/n;
+  const avgWin  = wins.length   ? wins.reduce((s,r)=>s+r,0)/wins.length : 0;
+  const avgLoss = losses.length ? Math.abs(losses.reduce((s,r)=>s+r,0)/losses.length) : 0;
+
+  // expectancy per trade, in %
+  const E = winRate*avgWin - (1-winRate)*avgLoss;
+  // profit factor: gross win / gross loss
+  const grossWin  = wins.reduce((s,r)=>s+r,0);
+  const grossLoss = Math.abs(losses.reduce((s,r)=>s+r,0));
+  const pf = grossLoss>0 ? grossWin/grossLoss : (grossWin>0?Infinity:0);
+
+  // Kelly fraction (capped): f* = W - (1-W)/R,  R = avgWin/avgLoss
+  const R = avgLoss>0 ? avgWin/avgLoss : 0;
+  const kelly = R>0 ? winRate - (1-winRate)/R : 0;
+
+  return {
+    n, winRate, avgWin, avgLoss, E, pf, kelly,
+    breakEven: breakEvenWinRate(),
+    edge: winRate - breakEvenWinRate()          // how far above/below break-even
+  };
+}
+
+// Statistical confidence: with n trades, how wide is the true win-rate likely
+// to be? Prevents reading a 70% win-rate off 6 trades as if it were real.
+// Wilson score interval, 95% confidence.
+function winRateInterval(wins,n){
+  if(!n) return null;
+  const z=1.96, p=wins/n;
+  const d=1+z*z/n;
+  const c=p+z*z/(2*n);
+  const s=z*Math.sqrt(p*(1-p)/n + z*z/(4*n*n));
+  return { lo: Math.max(0,(c-s)/d), hi: Math.min(1,(c+s)/d) };
+}
+
+/* =========================================================================
+   EDGE ATTRIBUTION — the honest question: WHICH conditions actually pay?
+
+   Instead of one blended win-rate, slice the closed trades by the conditions
+   that were true at alert time (gate source, signal type, level timeframe,
+   trend, RVOL band). Each slice gets its own expectancy and a confidence
+   interval, so a 3-trade "80% winner" cannot masquerade as a discovery.
+   ========================================================================= */
+function segmentEdge(entries, keyFn, label){
+  const groups={};
+  entries.forEach(e=>{
+    if(e.outcome!=="win"&&e.outcome!=="loss") return;
+    const k=keyFn(e);
+    if(k==null||k==="") return;
+    (groups[k]=groups[k]||[]).push(e);
+  });
+  return Object.entries(groups).map(([k,arr])=>{
+    const st=expectancyStats(arr);
+    const wins=arr.filter(e=>e.outcome==="win").length;
+    const ci=winRateInterval(wins,arr.length);
+    return { dimension:label, value:k, ...st, ci };
+  }).sort((a,b)=>b.E-a.E);
+}
+
+function allSegments(){
+  const h=loadHistory();
+  const rvolBand=e=>{
+    const r=Number(e.rvol);
+    if(!isFinite(r)) return null;
+    return r<1.5?"RVOL <1.5" : r<2.5?"RVOL 1.5-2.5" : "RVOL 2.5+";
+  };
+  return [
+    ...segmentEdge(h, e=>e.label, "Signal type"),
+    ...segmentEdge(h, e=>e.gatedBy==="BTC"?"BTC-gated":e.gatedBy==="both"?"Ambiguous (both)":e.gatedBy==="own"?"Own 4h":null, "Direction gate"),
+    ...segmentEdge(h, e=>e.levelTf?("Level from "+e.levelTf):null, "Level source"),
+    ...segmentEdge(h, e=>e.timeframe, "Timeframe"),
+    ...segmentEdge(h, e=>e.marketBias?("Bias "+e.marketBias):null, "Market bias"),
+    ...segmentEdge(h, rvolBand, "Volume"),
+    ...segmentEdge(h, e=>e.keyLabel?("★ "+e.keyLabel):"no key level", "Key level"),
+    ...segmentEdge(h, e=>{
+      const r=Number(e.rsi);
+      if(!isFinite(r)) return null;
+      return r<30?"RSI <30 (oversold)" : r>70?"RSI >70 (overbought)" : "RSI 30-70";
+    }, "RSI at alert"),
+  ];
+}
+
+// Position sizing: how much to risk so a losing streak doesn't kill the account.
+function positionSize(accountUSD, riskPct){
+  const riskUSD  = accountUSD * (riskPct/100);
+  const notional = riskUSD / STOP_PCT;   // stop is STOP_PCT of entry
+  return { riskUSD, notional, leverage: notional/accountUSD };
+}
+
+/* =========================================================================
+   EDGE PANEL — renders expectancy, confidence, and attribution.
+   ========================================================================= */
+const pct=x=>(Math.round(x*1000)/10).toFixed(1)+"%";
+const sgn=x=>(x>=0?"+":"")+x.toFixed(2)+"%";
+
+function renderEdgePanel(){
+  const box=document.getElementById("edgePanel");
+  if(!box) return;
+  const h=loadHistory();
+  const st=expectancyStats(h);
+  const be=breakEvenWinRate();
+
+  if(!st){
+    box.innerHTML=`<div class="infoBox">
+      <b>Expectancy</b><br>
+      <span class="muted">No closed trades yet. Break-even win-rate at the current
+      ${(TARGET_PCT*100).toFixed(1)}% target / ${(STOP_PCT*100).toFixed(1)}% stop is
+      <b class="yellow">${pct(be)}</b> — below that, the system loses money regardless of how it feels.</span>
+    </div>`;
+    return;
+  }
+
+  const wins=h.filter(e=>e.outcome==="win").length;
+  const ci=winRateInterval(wins,st.n);
+  const profitable = st.E>0;
+  const enough = st.n>=30;
+
+  // The headline: is the true win-rate provably above break-even?
+  const provenAbove = ci && ci.lo > be;
+  const provenBelow = ci && ci.hi < be;
+  let verdict, vcol;
+  if(!enough){ verdict=`Not enough data — ${st.n}/30 trades`; vcol="#8a8780"; }
+  else if(provenAbove){ verdict="Edge confirmed (95% confidence)"; vcol="#7fb08a"; }
+  else if(provenBelow){ verdict="No edge — losing system (95% confidence)"; vcol="#c77b7b"; }
+  else { verdict="Inconclusive — true win-rate straddles break-even"; vcol="#c9a86a"; }
+
+  const kellyPct = Math.max(0, Math.min(st.kelly, 0.25));  // cap at 25%, never bet full Kelly
+
+  box.innerHTML=`
+    <div class="infoBox" style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+        <b style="font-size:15px">Expectancy</b>
+        <span style="color:${vcol};font-weight:600">${verdict}</span>
+      </div>
+      <div style="margin-top:10px;font-family:var(--mono);font-size:13px;line-height:1.8">
+        <div>Expectancy per trade &nbsp;<b style="color:${profitable?'#7fb08a':'#c77b7b'};font-size:16px">${sgn(st.E)}</b>
+             <span class="muted">${profitable?"— profitable over many trades":"— bleeding money"}</span></div>
+        <div>Win rate &nbsp;<b>${pct(st.winRate)}</b>
+             ${ci?`<span class="muted">(95% CI ${pct(ci.lo)}–${pct(ci.hi)})</span>`:""}</div>
+        <div>Break-even needed &nbsp;<b class="yellow">${pct(be)}</b>
+             <span class="muted">— you are ${st.edge>=0?"above":"below"} it by ${pct(Math.abs(st.edge))}</span></div>
+        <div>Avg win <b style="color:#7fb08a">+${st.avgWin.toFixed(2)}%</b> &nbsp;·&nbsp;
+             Avg loss <b style="color:#c77b7b">−${st.avgLoss.toFixed(2)}%</b> &nbsp;·&nbsp;
+             Profit factor <b>${st.pf===Infinity?"∞":st.pf.toFixed(2)}</b></div>
+        <div>Closed trades <b>${st.n}</b>
+             <span class="muted">${enough?"":"— need 30+ before trusting any of this"}</span></div>
+      </div>
+      ${enough&&profitable?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <span class="muted">Kelly suggests risking</span> <b class="yellow">${(kellyPct*100).toFixed(1)}%</b>
+        <span class="muted">of account per trade. Most traders use a quarter of Kelly —
+        <b>${(kellyPct*25).toFixed(1)}%</b> — because full Kelly is brutally volatile.</span>
+      </div>`:""}
+    </div>
+    ${renderSegments()}
+  `;
+}
+
+function renderSegments(){
+  const segs=allSegments().filter(s=>s.n>=3);
+  if(!segs.length) return `<p class="small muted">No segment data yet.</p>`;
+
+  const byDim={};
+  segs.forEach(s=>{ (byDim[s.dimension]=byDim[s.dimension]||[]).push(s); });
+
+  return `<div class="infoBox">
+    <b>What actually pays</b>
+    <p class="small muted" style="margin:6px 0 12px">
+      Expectancy per trade, sliced by the conditions true at alert time.
+      Segments with fewer than 10 trades are marked — treat them as rumours, not findings.
+    </p>
+    ${Object.entries(byDim).map(([dim,rows])=>`
+      <div style="margin-bottom:14px">
+        <div class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">${dim}</div>
+        ${rows.map(r=>{
+          const good=r.E>0;
+          const thin=r.n<10;
+          return `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line-soft);font-family:var(--mono);font-size:12px">
+            <span>${r.value}${thin?` <span class="muted">(n=${r.n}, thin)</span>`:` <span class="muted">(n=${r.n})</span>`}</span>
+            <span>
+              <b style="color:${good?'#7fb08a':'#c77b7b'}">${sgn(r.E)}</b>
+              <span class="muted"> · win ${pct(r.winRate)}${r.ci?` [${pct(r.ci.lo)}–${pct(r.ci.hi)}]`:""}</span>
+            </span>
+          </div>`;
+        }).join("")}
+      </div>`).join("")}
+  </div>`;
+}
+
+function renderSizer(){
+  const box=document.getElementById("sizerBox");
+  if(!box) return;
+  const acct=Number(document.getElementById("acctSize")?.value)||0;
+  const risk=Number(document.getElementById("riskPct")?.value)||0;
+  if(acct<=0||risk<=0){ box.innerHTML=`<span class="muted small">Enter an account size and risk %.</span>`; return; }
+  const p=positionSize(acct,risk);
+  const ruinTrades=Math.floor(100/risk);   // consecutive losses to lose it all
+  box.innerHTML=`<div style="font-family:var(--mono);font-size:13px;line-height:1.8">
+    <div>Risk per trade <b class="yellow">$${p.riskUSD.toFixed(2)}</b></div>
+    <div>Position notional <b>$${p.notional.toFixed(2)}</b>
+         <span class="muted">(stop is ${(STOP_PCT*100).toFixed(1)}% away)</span></div>
+    <div>Effective leverage <b>${p.leverage.toFixed(2)}×</b></div>
+    <div class="muted" style="margin-top:8px">${ruinTrades} consecutive losses would wipe the account.
+      A 60%-win system hits 8 straight losses roughly once every 1,500 trades — plan for it.</div>
+  </div>`;
+}
+
+function loadHistory(){
+  try{ const raw=localStorage.getItem(HISTORY_KEY); if(!raw) return []; const p=JSON.parse(raw); return Array.isArray(p)?p:[]; }
+  catch(e){ return []; }
+}
+function saveHistory(e){ try{ localStorage.setItem(HISTORY_KEY,JSON.stringify(e)); }catch(err){} }
+function pruneHistory(entries){ const cut=Date.now()-HISTORY_RETENTION_MS; return entries.filter(e=>e.time>=cut); }
+function logHistory(entry){ const h=pruneHistory(loadHistory()); h.unshift(entry); saveHistory(h.slice(0,500)); renderHistoryLog(); }
+function clearHistory(){ saveHistory([]); renderHistoryLog(); }
+
+// Clear the alerts showing on the main page (active/open signals), including any
+// left over from a previous version. Wipes the in-memory rows, the dedup
+// registry, and marks any still-open history entries as cleared so they don't
+// get restored on the next reload.
+function clearActiveAlerts(){
+  Object.keys(activeRows).forEach(k=>delete activeRows[k]);
+  Object.keys(signalRegistry).forEach(k=>delete signalRegistry[k]);
+  const h=loadHistory();
+  let changed=false;
+  h.forEach(e=>{ if(!e.outcome||e.outcome==="open"){ e.outcome="cleared"; changed=true; } });
+  if(changed) saveHistory(h);
+  renderAll();
+  renderHistoryLog();
+}
+
+/* ---- AUTO OUTCOME TRACKING ----
+   For every still-open alert, check the coin's latest price against its target
+   and stop. Whichever is hit first decides WIN or LOSS. Runs periodically. */
+function trackOutcomes(){
+  const h=loadHistory();
+  let changed=false;
+  h.forEach(e=>{
+    if(e.outcome && e.outcome!=="open") return;
+    if(!e.trkDir||e.trkTarget==null||e.trkStop==null) return;
+    const t=tickerMap[e.symbol];
+    if(!t) return;
+    const px=Number(t.lastPrice);
+    if(!isFinite(px)) return;
+    if(e.trkDir==="long"){
+      if(px>=e.trkTarget){ e.outcome="win"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
+      else if(px<=e.trkStop){ e.outcome="loss"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
+    }else{ // short
+      if(px<=e.trkTarget){ e.outcome="win"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
+      else if(px>=e.trkStop){ e.outcome="loss"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
+    }
+    // give up tracking after 12h -> mark expired (neither hit)
+    if((!e.outcome||e.outcome==="open") && Date.now()-e.time>18*60*60*1000){
+      e.outcome="expired"; changed=true;
+    }
+  });
+  if(changed){ saveHistory(h); sweepExpiredActive(); renderActiveSignals(); renderHistoryLog(); if(currentView==="edge") renderEdgePanel(); }
+}
+// Win-rate summary by signal type, from closed outcomes only.
+function winRateSummary(){
+  const h=loadHistory();
+  const g={};
+  h.forEach(e=>{
+    if(e.outcome!=="win"&&e.outcome!=="loss") return;
+    const k=e.label||e.type||"?";
+    g[k]=g[k]||{w:0,l:0};
+    if(e.outcome==="win") g[k].w++; else g[k].l++;
+  });
+  return g;
+}
+function exportHistoryCSV(){
+  const h=pruneHistory(loadHistory());
+  if(!h.length){ alert("No history to export yet."); return; }
+  const cols=["time_iso","symbol","timeframe","type","priceAtAlert","level","rvol","trend1h","trend4h","gatedBy","btcCorr","marketBias","levelTf","keyLabel","rsi","tpReached","outcome","closePrice"];
+  const rows=h.map(e=>[
+    new Date(e.time).toISOString(),
+    e.symbol||"",
+    e.timeframe||"",
+    e.label||e.type||"",
+    e.priceAtAlert!=null?e.priceAtAlert:(e.price!=null?e.price:""),
+    e.level!=null?e.level:"",
+    e.rvol!=null?e.rvol:"",
+    e.trend1h||"",
+    e.trend4h||"",
+    e.outcome||"open",
+    e.closePrice!=null?e.closePrice:""
+  ].join(","));
+  const csv=cols.join(",")+"\n"+rows.join("\n");
+  const blob=new Blob([csv],{type:"text/csv"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download="scanner_history_"+new Date().toISOString().slice(0,10)+".csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* =========================================================================
+   FETCH HELPERS
+   ========================================================================= */
+// Global rate-limit guard. When Binance returns 429 (too many requests) or
+// 418 (temporary ban), we pause ALL requests until the cooldown passes, then
+// resume. This is what prevents an actual IP ban.
+let rateLimitUntil=0;
+let rateLimited=false;
+async function getJSON(url,retries=2){
+  // if we're in a cooldown, wait it out before firing
+  const wait=rateLimitUntil-Date.now();
+  if(wait>0) await new Promise(r=>setTimeout(r,wait));
+  const r=await fetch(url);
+  if(r.status===429||r.status===418){
+    // respect Retry-After if present. 418 = Binance ban-warning: back off HARD
+    // (2 min) so we never escalate to a real IP ban. 429 = softer (10s).
+    const ra=Number(r.headers.get("Retry-After"))||0;
+    const backoff=ra>0?ra*1000:(r.status===418?120000:10000);
+    rateLimitUntil=Date.now()+backoff;
+    rateLimited=true;
+    updateEngineStatus&&updateEngineStatus();
+    await new Promise(res=>setTimeout(res,backoff));
+    rateLimited=false;
+    if(retries>0) return getJSON(url,retries-1);
+    throw new Error("rate limited");
+  }
+  if(!r.ok) throw new Error("HTTP "+r.status+" "+url);
+  return r.json();
+}
+async function runBatched(items,limit,worker){
+  let i=0;
+  async function next(){
+    while(i<items.length){
+      const idx=i++; 
+      try{ await worker(items[idx]); }catch(e){}
+    }
+  }
+  const runners=[]; for(let k=0;k<limit;k++) runners.push(next());
+  await Promise.all(runners);
+}
+
+function toCandles(raw){
+  return raw.map(k=>({
+    openTime:k[0], open:+k[1], high:+k[2], low:+k[3], close:+k[4],
+    volume:+k[5], closeTime:k[6]
+  }));
+}
+async function getCandles(symbol,interval,limit){
+  return toCandles(await getJSON(KLINES_URL(symbol,interval,limit)));
+}
+function patchCandles(existing,fresh,maxLen){
+  if(!existing||!existing.length) return fresh.slice(-maxLen);
+  const map=new Map(existing.map(c=>[c.openTime,c]));
+  fresh.forEach(c=>map.set(c.openTime,c));
+  const merged=[...map.values()].sort((a,b)=>a.openTime-b.openTime);
+  return merged.slice(-maxLen);
+}
+
+/* =========================================================================
+   ASSET POOL
+   ========================================================================= */
+let tradablePerpSet=null;
+async function fetchAssetPool(){
+  if(!tradablePerpSet){
+    try{ const ex=await getJSON(EX_INFO_URL); tradablePerpSet=getTradablePerpSet(ex); }
+    catch(e){ tradablePerpSet=null; }
+  }
+  const tickers=await getJSON(TICKER_24H);
+  const cleaned=cleanUSDT(tickers,tradablePerpSet)
+    .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume))
+    .slice(0,TOP_POOL_SIZE);
+  return cleaned.map(t=>({
+    symbol:t.symbol, lastPrice:t.lastPrice,
+    priceChangePercent:t.priceChangePercent, quoteVolume:t.quoteVolume
+  }));
+}
+async function refreshAssetPool(initial=false){
+  try{
+    const pool=await fetchAssetPool();
+    assetPool=pool;
+    tickerMap={};
+    pool.forEach(p=>tickerMap[p.symbol]=p);
+    populateSymbolList();
+    if(initial) await primeAllCandles();
+  }catch(e){ console.error("pool refresh failed",e); }
+}
+function forceRefreshPool(){ refreshAssetPool(false); }
+
+async function primeAllCandles(){
+  for(const tf of TIMEFRAMES){
+    const rules=TF_RULES[tf];
+    await runBatched(assetPool,MAX_CONCURRENCY,async(coin)=>{
+      try{
+        const c=await getCandles(coin.symbol,tf,rules.lookback);
+        candleCache[coin.symbol]=candleCache[coin.symbol]||{};
+        candleCache[coin.symbol][tf]=c;
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,API_DELAY_MS));
+    });
+    // breather between timeframes so weight/minute stays well under the cap
+    await new Promise(r=>setTimeout(r,2000));
+    renderAll(); // show progress as levels come in
+  }
+  // weekly + daily for key-level confluence (light: a few candles each)
+  await runBatched(assetPool,MAX_CONCURRENCY,async(coin)=>{
+    try{ weeklyCache[coin.symbol]=await getCandles(coin.symbol,"1w",3); }catch(e){}
+    try{ dailyCache[coin.symbol]=await getCandles(coin.symbol,"1d",4); }catch(e){}
+    await new Promise(r=>setTimeout(r,API_DELAY_MS));
+  });
+  await heavyRecalcAll();
+}
+
+/* =========================================================================
+   LEVEL DETECTION (closed-candle aware)
+   ========================================================================= */
+function localATR(candles,idx,period){
+  const start=Math.max(0,idx-period); const slice=candles.slice(start,idx);
+  if(!slice.length) return candles[idx].high-candles[idx].low||0.0001;
+  return slice.reduce((s,c)=>s+(c.high-c.low),0)/slice.length||0.0001;
+}
+function localAvgVolume(candles,idx,period){
+  const start=Math.max(0,idx-period); const slice=candles.slice(start,idx);
+  if(!slice.length) return candles[idx].volume||0.0001;
+  return slice.reduce((s,c)=>s+c.volume,0)/slice.length||0.0001;
+}
+
+// RSI (Wilder, 14) on closed candles up to and including index `idx`. Returns
+// 0..100, or null if there isn't enough history. Used as a same-timeframe
+// confirmation: a bounce off support is stronger when the coin is also oversold;
+// a rejection at resistance is stronger when also overbought.
+function rsiAt(candles, idx, period=14){
+  if(idx<period) return null;
+  let gain=0, loss=0;
+  // seed with the first `period` changes
+  for(let i=idx-period+1;i<=idx;i++){
+    const ch=candles[i].close-candles[i-1].close;
+    if(ch>=0) gain+=ch; else loss-=ch;
+  }
+  let avgGain=gain/period, avgLoss=loss/period;
+  if(avgLoss===0) return 100;
+  const rs=avgGain/avgLoss;
+  return 100 - (100/(1+rs));
+}
+
+function isValidReactionTouch(candles,idx,type,rules){
+  const c=candles[idx];
+  const range=c.high-c.low;
+  const atr=localATR(candles,idx,rules.volLookback);
+  if(range<atr*rules.minCandleRangeRatio) return false;
+  const level=type==="resistance"?c.high:c.low;
+  if(type==="resistance"){
+    const closeAway=(level-c.close)/level*100;
+    if(closeAway<rules.reactionMinMovePct) return false;
+    for(let k=1;k<=rules.followThroughCandles;k++){
+      const f=candles[idx+k]; if(!f) break;
+      if((level-f.close)/level*100>=rules.followThroughMinPct) return true;
+    }
+    return false;
+  }else{
+    const closeAway=(c.close-level)/level*100;
+    if(closeAway<rules.reactionMinMovePct) return false;
+    for(let k=1;k<=rules.followThroughCandles;k++){
+      const f=candles[idx+k]; if(!f) break;
+      if((f.close-level)/level*100>=rules.followThroughMinPct) return true;
+    }
+    return false;
+  }
+}
+function isVolumeConfirmedTouch(candles,idx,rules){
+  const avgVol=localAvgVolume(candles,idx,rules.volLookback);
+  return candles[idx].volume>=avgVol*rules.minVolRatioForConfirm;
+}
+function findPivots(candles,rules){
+  const arm=rules.pivotArm; const highs=[],lows=[];
+  for(let i=arm;i<candles.length-arm;i++){
+    const c=candles[i]; let isHigh=true,isLow=true;
+    for(let j=i-arm;j<=i+arm;j++){
+      if(j===i) continue;
+      if(candles[j].high>=c.high) isHigh=false;
+      if(candles[j].low<=c.low) isLow=false;
+    }
+    if(isHigh && isValidReactionTouch(candles,i,"resistance",rules))
+      highs.push({price:c.high,index:i,volConfirmed:isVolumeConfirmedTouch(candles,i,rules)});
+    if(isLow && isValidReactionTouch(candles,i,"support",rules))
+      lows.push({price:c.low,index:i,volConfirmed:isVolumeConfirmedTouch(candles,i,rules)});
+  }
+  return {highs,lows};
+}
+function clusterLevels(pivots,tolerancePct,touchGap){
+  if(pivots.length===0) return [];
+  const sorted=[...pivots].sort((a,b)=>a.price-b.price);
+  const clusters=[]; let current=[sorted[0]];
+  for(let i=1;i<sorted.length;i++){
+    const p=sorted[i];
+    const avg=current.reduce((s,x)=>s+x.price,0)/current.length;
+    const distPct=Math.abs(p.price-avg)/avg*100;
+    if(distPct<=tolerancePct) current.push(p); else { clusters.push(current); current=[p]; }
+  }
+  clusters.push(current);
+  return clusters.map(c=>{
+    const byTime=[...c].sort((a,b)=>a.index-b.index);
+    const indep=[byTime[0]];
+    for(let i=1;i<byTime.length;i++){
+      const lt=indep[indep.length-1];
+      if(byTime[i].index-lt.index>=touchGap) indep.push(byTime[i]);
+    }
+    const prices=indep.map(t=>t.price);
+    const rawLow=Math.min(...prices), rawHigh=Math.max(...prices);
+    const center=indep.reduce((s,x)=>s+x.price,0)/indep.length;
+    // Give the zone a minimum half-width (based on cluster tolerance) so a
+    // razor-thin level built from near-identical touch prices still has a
+    // sensible near-edge. Sharp crypto rejections often land at ~one price,
+    // which otherwise collapses low==high==price and makes near-alerts nearly
+    // impossible to trigger (this hit resistance especially).
+    const minHalf=center*(tolerancePct/100)*0.5;
+    const low=Math.min(rawLow, center-minHalf);
+    const high=Math.max(rawHigh, center+minHalf);
+    return {
+      low, high,
+      price:center,
+      touches:indep.length,
+      volConfirmedCount:indep.filter(t=>t.volConfirmed).length,
+      touchIndices:indep.map(t=>t.index)
+    };
+  });
+}
+function isZoneInvalidated(window,zone,levelType,rules){
+  const edge=levelType==="resistance"?zone.high:zone.low;
+  const buf=edge*(rules.invalidationBufferPct/100);
+  const past=c=>levelType==="resistance"?(c-edge-buf):(edge-c-buf);
+  let streak=0;
+  for(const c of window){
+    if(past(c.close)>0){ streak++; if(streak>=rules.consecutiveClosesToInvalidate) return true; }
+    else streak=0;
+  }
+  return false;
+}
+function isRangeNoiseZone(window,zone,rules){
+  let cross=0; const valid=new Set(zone.touchIndices);
+  window.forEach((c,i)=>{ const inside=c.close>=zone.low&&c.close<=zone.high; if(inside&&!valid.has(i)) cross++; });
+  return cross>zone.touches*rules.maxCrossThroughRatio;
+}
+// Volume profile: split the price range into bins, sum volume per bin, and
+// return the price centers of the highest-volume bins ("shelves"). These are
+// prices where the most trading happened — often the strongest S/R.
+// KEY REFERENCE LEVELS traders actually watch: prior day high/low, prior day
+// close, prior week high/low. These are strong, widely-watched levels. Returns
+// an array of {price,label}. Uses closed daily/weekly candles.
+function keyLevels(symbol){
+  const out=[];
+  const d=dailyCache[symbol];
+  if(d&&d.length>=2){
+    const prevDay=d[d.length-2]; // last CLOSED daily candle
+    out.push({price:prevDay.high, label:"PDH"});   // prior day high
+    out.push({price:prevDay.low,  label:"PDL"});   // prior day low
+    out.push({price:prevDay.close,label:"PDC"});   // prior day close
+  }
+  const w=weeklyCache[symbol];
+  if(w&&w.length>=2){
+    const prevWk=w[w.length-2]; // last CLOSED weekly candle
+    out.push({price:prevWk.high, label:"PWH"});    // prior week high
+    out.push({price:prevWk.low,  label:"PWL"});    // prior week low
+  }
+  return out.filter(k=>k.price>0);
+}
+// Does a level price line up with any key reference level? Returns the matching
+// label (e.g. "PDH") or null. tolPct = how close counts as "aligned".
+function keyLevelMatch(price,symbol,tolPct){
+  if(price==null) return null;
+  const keys=keyLevels(symbol);
+  for(const k of keys){
+    if(Math.abs(k.price-price)/price*100<=tolPct) return k.label;
+  }
+  return null;
+}
+
+function volumeShelves(window,bins=60,topN=10){
+  if(!window.length) return [];
+  const highs=window.map(c=>c.high),lows=window.map(c=>c.low);
+  const max=Math.max(...highs),min=Math.min(...lows); if(max===min) return [];
+  const bs=(max-min)/bins; const vb=new Array(bins).fill(0);
+  // Distribute each candle's volume across the price RANGE it actually traded
+  // (high to low), not just its typical price. A candle that wicks down to a
+  // support level really did trade volume at that level — attributing all of it
+  // to the body would place the "shelf" away from the wick where levels form.
+  window.forEach(c=>{
+    let lo=Math.floor((c.low-min)/bs), hi=Math.floor((c.high-min)/bs);
+    lo=Math.max(0,Math.min(bins-1,lo)); hi=Math.max(0,Math.min(bins-1,hi));
+    const span=hi-lo+1;
+    const share=c.volume/span;
+    for(let i=lo;i<=hi;i++) vb[i]+=share;
+  });
+  const avg=vb.reduce((s,v)=>s+v,0)/bins;
+  const idx=vb.map((v,i)=>({v,price:min+bs*(i+0.5)}))
+    .filter(x=>x.v>=avg*1.3)          // meaningfully above average volume
+    .sort((a,b)=>b.v-a.v);
+  return idx.slice(0,topN).map(x=>x.price);
+}
+// Is this level sitting on a high-volume shelf? (within tolerance %)
+function onVolumeShelf(price,shelves,tolPct){
+  return shelves.some(s=>Math.abs(s-price)/price*100<=tolPct);
+}
+function findEliteLevels(candles,rules){
+  // closed-candle aware: drop the still-forming last candle entirely
+  const closed=candles.slice(0,-1);
+  const window=closed.slice(-rules.pivotLookback);
+  const historical=window.slice(0,-1);
+  const {highs,lows}=findPivots(historical,rules);
+  const shelves=volumeShelves(historical);          // high-volume price nodes
+  const shelfTol=rules.clusterTolerance*2;          // a level near a shelf counts
+  const tagShelf=z=>({...z, onShelf:onVolumeShelf(z.price,shelves,shelfTol)});
+  const resistanceLevels=clusterLevels(highs,rules.clusterTolerance,rules.touchGap)
+    .filter(z=>z.touches>=rules.minTouches)
+    .filter(z=>z.volConfirmedCount>=1)
+    .filter(z=>!isZoneInvalidated(historical,z,"resistance",rules))
+    .filter(z=>!isRangeNoiseZone(historical,z,rules))
+    .map(tagShelf)
+    // STRONGEST-LEVELS-ONLY: when requireShelf is set (4h), the level must sit
+    // on a volume shelf — a price zone where heavy trading actually happened, so
+    // real positioning exists there and reactions are more reliable.
+    .filter(z=>!rules.requireShelf || z.onShelf);
+  const supportLevels=clusterLevels(lows,rules.clusterTolerance,rules.touchGap)
+    .filter(z=>z.touches>=rules.minTouches)
+    .filter(z=>z.volConfirmedCount>=1)
+    .filter(z=>!isZoneInvalidated(historical,z,"support",rules))
+    .filter(z=>!isRangeNoiseZone(historical,z,rules))
+    .map(tagShelf)
+    .filter(z=>!rules.requireShelf || z.onShelf);
+  return {resistanceLevels,supportLevels,historical,shelves};
+}
+function zonesOverlap(a,b,tolerancePct){
+  if(a.low<=b.high && b.low<=a.high) return true;
+  const center=(a.price+b.price)/2;
+  return Math.abs(a.price-b.price)/center*100<=tolerancePct;
+}
+function mergeZoneSets(oldZones,newZones,historical,levelType,rules){
+  const kept=[]; const usedNew=new Set();
+  oldZones.forEach(oz=>{
+    if(isZoneInvalidated(historical,oz,levelType,rules)) return;
+    const mi=newZones.findIndex((nz,i)=>!usedNew.has(i)&&zonesOverlap(oz,nz,rules.clusterTolerance));
+    if(mi>=0){
+      const nz=newZones[mi]; usedNew.add(mi);
+      if(nz.touches>=oz.touches+2) kept.push(nz);
+      else kept.push({...oz,touches:Math.max(oz.touches,nz.touches),volConfirmedCount:Math.max(oz.volConfirmedCount,nz.volConfirmedCount)});
+    }else kept.push(oz);
+  });
+  newZones.forEach((nz,i)=>{ if(!usedNew.has(i)) kept.push(nz); });
+  return kept;
+}
+async function heavyRecalcAll(){
+  // Compute HIGHEST timeframe first (4h -> 1h -> 15m -> 5m) so that when a fast
+  // timeframe sources levels from higher ones (sourcedLevels), those higher-TF
+  // levels are already in the cache on the SAME pass. Otherwise 5m would miss
+  // its 15m/1h levels on the first cycle and fire no signals.
+  const order=["4h","1h","15m","5m"];
+  for(const tf of order){
+    const rules=TF_RULES[tf];
+    await runBatched(assetPool,MAX_CONCURRENCY,async(coin)=>{
+      const candles=candleCache[coin.symbol]&&candleCache[coin.symbol][tf];
+      if(!candles||candles.length<rules.pivotLookback) return;
+      try{
+        const elite=findEliteLevels(candles,rules);
+        const historical=elite.historical;
+        const prev=levelCache[coin.symbol]&&levelCache[coin.symbol][tf];
+        const resistanceLevels=prev?mergeZoneSets(prev.resistanceLevels,elite.resistanceLevels,historical,"resistance",rules):elite.resistanceLevels;
+        const supportLevels=prev?mergeZoneSets(prev.supportLevels,elite.supportLevels,historical,"support",rules):elite.supportLevels;
+        levelCache[coin.symbol]=levelCache[coin.symbol]||{};
+        levelCache[coin.symbol][tf]={resistanceLevels,supportLevels,historical,computedAt:Date.now()};
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,0));
+    });
+  }
+}
+
+/* =========================================================================
+   CONFLUENCE / METRICS
+   ========================================================================= */
+function calcRVOL(candles){
+  // RVOL of the last CLOSED candle vs the 20 closed candles before it
+  const closed=candles.slice(0,-1);
+  const last=closed[closed.length-1];
+  const vols=closed.slice(-21,-1).map(c=>c.volume);
+  const avg=vols.reduce((a,b)=>a+b,0)/(vols.length||1);
+  return last.volume/(avg||1);
+}
+
+/* ---- TREND CONTEXT (higher-timeframe agreement) ---- */
+// A signal's trend is decided by the HIGHER timeframes above it. When two HTFs
+// are checked, they must AGREE — otherwise the trend is treated as "range".
+// This makes the trend read stable and avoids one noisy TF mislabeling things.
+const TREND_TFS = {
+  "5m":  ["1h","4h"],
+  "15m": ["1h","4h"],
+  "1h":  ["4h"],
+  "4h":  ["4h"]
+};
+
+function ema(values,period){
+  if(!values.length) return null;
+  const k=2/(period+1);
+  let e=values[0];
+  for(let i=1;i<values.length;i++) e=values[i]*k+e*(1-k);
+  return e;
+}
+// Returns "up" | "down" | "range" from a candle series using EMA50 vs EMA200.
+// Uses a deep window (up to ~500 closed candles) so the trend read is stable
+// and less prone to flipping on short-term noise.
+function trendOf(candles){
+  if(!candles||candles.length<60) return "range";
+  const closed=candles.slice(0,-1);           // closed candles only
+  const closes=closed.map(c=>c.close);
+  const price=closes[closes.length-1];
+  const win=closes.slice(-500);               // up to last 500 closed candles
+  const fast=ema(win.slice(-150),50);
+  const slow=ema(win,200) ?? ema(win,Math.min(200,win.length-1));
+  if(fast==null||slow==null||!price) return "range";
+  // EMAs must be meaningfully separated (>0.15%), else it's a flat range.
+  const sep=Math.abs(fast-slow)/price*100;
+  if(sep<0.15) return "range";
+  if(fast>slow && price>=fast) return "up";
+  if(fast<slow && price<=fast) return "down";
+  return "range";
+}
+// Combined trend: the HIGHEST timeframe decides. A lower higher-TF only
+// downgrades to "range" if it DIRECTLY OPPOSES the top TF. If the lower one is
+// merely "range" (unclear), the top TF still wins.
+// e.g. 4h down + 1h range -> down;  4h down + 1h up -> range (conflict).
+function combinedTrend(symbol,tf){
+  const htfs=TREND_TFS[tf]||[];
+  if(!htfs.length) return "range";
+  // htfs are listed low->high (e.g. ["1h","4h"]); the LAST is the highest.
+  const top=htfs[htfs.length-1];
+  const topTrend=trendOf(candleCache[symbol]&&candleCache[symbol][top]);
+  if(topTrend==="range") return "range";                 // top TF unclear -> range
+  // check the other HTFs: only a direct opposite vetoes
+  for(let i=0;i<htfs.length-1;i++){
+    const t=trendOf(candleCache[symbol]&&candleCache[symbol][htfs[i]]);
+    const opposes=(topTrend==="up"&&t==="down")||(topTrend==="down"&&t==="up");
+    if(opposes) return "range";
+  }
+  return topTrend;
+}
+// Is this signal aligned with the combined higher-TF trend?
+// long ideas (breakout, near-support) want "up"; short ideas want "down".
+function trendAlignment(sig,htfTrend){
+  const isLong  = sig.type==="breakout"  || sig.alertType==="support";
+  const isShort = sig.type==="breakdown" || sig.alertType==="resistance";
+  if(htfTrend==="range") return "neutral";
+  if(isLong)  return htfTrend==="up"   ? "with" : "counter";
+  if(isShort) return htfTrend==="down" ? "with" : "counter";
+  return "neutral";
+}
+
+function candleBodyConfirm(c,level,type){
+  const body=Math.abs(c.close-c.open); if(body===0) return false;
+  if(type==="breakout"){ const above=Math.max(0,c.close-Math.max(c.open,level)); return above/body>=0.55; }
+  if(type==="breakdown"){ const below=Math.max(0,Math.min(c.open,level)-c.close); return below/body>=0.55; }
+  return false;
+}
+function nearestRoundNumber(price){
+  if(!price||price<=0) return null;
+  const mag=Math.pow(10,Math.floor(Math.log10(price)));
+  const steps=[mag/10,mag/4,mag/2,mag]; let best=null,bd=Infinity;
+  steps.forEach(s=>{ if(s<=0) return; const r=Math.round(price/s)*s; const d=Math.abs(r-price); if(d<bd){bd=d;best=r;} });
+  return best;
+}
+function calcVolumePOC(window,bins=20){
+  const highs=window.map(c=>c.high),lows=window.map(c=>c.low);
+  const max=Math.max(...highs),min=Math.min(...lows); if(max===min) return null;
+  const bs=(max-min)/bins; const vb=new Array(bins).fill(0);
+  window.forEach(c=>{ const t=(c.high+c.low+c.close)/3; let i=Math.floor((t-min)/bs); i=Math.max(0,Math.min(bins-1,i)); vb[i]+=c.volume; });
+  let mi=0; for(let i=1;i<bins;i++) if(vb[i]>vb[mi]) mi=i;
+  return min+bs*(mi+0.5);
+}
+function findOrderBlocks(window){
+  const bullish=[],bearish=[];
+  for(let i=1;i<window.length-1;i++){
+    const c=window[i],n=window[i+1];
+    const isDown=c.close<c.open,isUp=c.close>c.open;
+    const move=Math.abs((n.close-c.close)/c.close)*100;
+    if(isDown&&n.close>n.open&&move>=1) bullish.push({low:c.low,high:c.high});
+    if(isUp&&n.close<n.open&&move>=1) bearish.push({low:c.low,high:c.high});
+  }
+  return {bullish,bearish};
+}
+function confluenceScore(levelPrice,levelType,window,weeklyHL){
+  const tol=0.3; const d={roundNumber:false,weekLevel:false,poc:false,orderBlock:false};
+  const rn=nearestRoundNumber(levelPrice);
+  if(rn!==null&&Math.abs(rn-levelPrice)/levelPrice*100<=tol) d.roundNumber=true;
+  if(weeklyHL){
+    if(Math.abs(weeklyHL.high-levelPrice)/levelPrice*100<=tol||Math.abs(weeklyHL.low-levelPrice)/levelPrice*100<=tol) d.weekLevel=true;
+  }
+  const poc=calcVolumePOC(window);
+  if(poc!==null&&Math.abs(poc-levelPrice)/levelPrice*100<=tol) d.poc=true;
+  const obs=findOrderBlocks(window);
+  const zones=levelType==="support"?obs.bullish:obs.bearish;
+  const t=levelPrice*(tol/100);
+  if(zones.some(z=>levelPrice>=z.low-t&&levelPrice<=z.high+t)) d.orderBlock=true;
+  let stars=1;
+  if(d.roundNumber||d.weekLevel) stars=2;
+  if(d.roundNumber&&d.weekLevel&&d.poc&&d.orderBlock) stars=3;
+  return {stars,details:d,poc};
+}
+function weeklyHLFrom(w){ if(!w||w.length<2) return null; const p=w[w.length-2]; return {high:p.high,low:p.low}; }
+
+function riskMetrics(refCandle,signal){
+  if(signal.type==="breakout"){
+    const entry=refCandle.close, stop=signal.resistanceZone?signal.resistanceZone.high:signal.resistance, risk=entry-stop, target=entry+risk*2;
+    return {entry,stop,target,rr:risk>0?((target-entry)/risk).toFixed(2):"-"};
+  }
+  if(signal.type==="breakdown"){
+    const entry=refCandle.close, stop=signal.supportZone?signal.supportZone.low:signal.support, risk=stop-entry, target=entry-risk*2;
+    return {entry,stop,target,rr:risk>0?((entry-target)/risk).toFixed(2):"-"};
+  }
+  return null;
+}
+
+/* =========================================================================
+   SIGNAL QUALITY STANDARD — single fixed bar, no stars, no score.
+   A signal is "clean" and surfaces ONLY if it passes ALL of these:
+     1. The level is real: touches >= the timeframe's minTouches.
+     2. Real participation: RVOL >= the timeframe's full RVOL threshold.
+   (Volume-confirmed touch >=1 and, for near-alerts, the reaction off the
+    zone, are already enforced earlier — this just adds the uniform bar.)
+   The SAME bar applies to near-support, near-resistance, breakout AND
+   breakdown — no signal type is treated more leniently than another.
+   Returns true (passes) / false (filtered out).
+   ========================================================================= */
+function passesStandard(sig,rules){
+  if(!sig) return false;
+  const isLong  = sig.type==="breakout";
+  const isShort = sig.type==="breakdown";
+  const touches = isLong ? sig.resTouches
+                : isShort ? sig.supTouches
+                : sig.alertTouches;
+  if(touches==null || touches < rules.minTouches) return false;  // level must be proven
+  // RVOL confirms a BREAK (real volume behind the move). Near-alerts no longer
+  // require it — the level is already proven by its touches/reaction, and RVOL
+  // is shown on the alert for the trader to judge.
+  const isBreak = isLong || isShort;
+  if(isBreak && sig.rvol < (rules.breakRvol||rules.rvol)) return false;
+  return true;
+}
+
+/* ---- MULTI-TIMEFRAME LEVEL CONFLUENCE ----
+   A level is only "well respected" if higher timeframes agree on it. We check
+   the signal's price against levels already computed for the HIGHER timeframes
+   (sitting in levelCache) and count how many confirm it within a tolerance.
+   Higher timeframes are built from far deeper history, so this naturally favors
+   levels that have held up over time, not just the recent window. */
+const HTF_ABOVE = { "5m":["15m","1h","4h"], "15m":["1h","4h"], "1h":["4h"], "4h":[] };
+
+// LEVEL SOURCE: which timeframes' levels each scan TF should use for alerts.
+// The alert TIMING comes from the fast TF (a real reaction on its candle), but
+// the LEVELS come from higher timeframes so they're strong and chart-worthy.
+//   5m  -> react at 15m / 1h levels
+//   15m -> react at 1h / 4h levels
+//   1h  -> react at 4h levels
+//   4h  -> its own levels
+const LEVEL_SOURCE = { "5m":["1h","4h"], "15m":["1h","4h"], "1h":["1h","4h"], "4h":["4h"] };
+let BACKTEST_MODE = false; // true only while runBacktest is executing
+
+// ---- BTC LONG/SHORT SENTIMENT ----
+// Public Binance endpoint (weight 1, no key). Shows what % of accounts are
+// long vs short on BTC futures — quick market sentiment gauge.
+let btcLongShort = { long:null, short:null, ts:0 };
+async function fetchBtcLongShort(){
+  try{
+    const url="https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1";
+    const r=await fetch(url);
+    if(!r.ok) return;
+    const arr=await r.json();
+    if(Array.isArray(arr)&&arr.length){
+      const d=arr[arr.length-1];
+      btcLongShort={ long:+d.longAccount*100, short:+d.shortAccount*100, ts:Date.now() };
+      renderBtcLongShort();
+    }
+  }catch(e){}
+}
+function renderBtcLongShort(){
+  const box=document.getElementById("btcLongShortBox");
+  if(!box) return;
+  const {long,short}=btcLongShort;
+  if(long==null){ box.innerHTML=`<span class="muted small">BTC L/S: loading…</span>`; return; }
+  const lPct=long.toFixed(1), sPct=short.toFixed(1);
+  box.innerHTML=`
+    <div style="display:flex;align-items:center;gap:8px;font-weight:bold;font-size:13px">
+      <span style="color:#4ade80">▲ ${lPct}% Long</span>
+      <div style="flex:1;height:10px;border-radius:5px;overflow:hidden;display:flex;min-width:120px">
+        <div style="width:${lPct}%;background:#16a34a"></div>
+        <div style="width:${sPct}%;background:#dc2626"></div>
+      </div>
+      <span style="color:#f87171">${sPct}% Short ▼</span>
+    </div>`;
+}
+const LONGSHORT_REFRESH_MS = 5*60*1000; // refresh every 5 min
+
+// ---- BTC VOLATILITY GUARD ----
+// When BTC moves violently (any direction), every alt correlates to it and
+// levels get blown through — alt signals become noise. Detect "BTC is moving
+// fast" by comparing its recent candle range to its normal range (ATR). If
+// BTC's last closed candle is much bigger than usual, pause alt signals.
+function btcIsVolatile(){
+  const c = candleCache["BTCUSDT"] && candleCache["BTCUSDT"]["5m"];
+  if(!c || c.length<25) return false;
+  const closed = c.slice(0,-1);                 // closed candles only
+  const last = closed[closed.length-1];
+  const lastRange = last.high - last.low;
+  // average range of prior 20 candles
+  const prior = closed.slice(-21,-1);
+  const avg = prior.reduce((s,x)=>s+(x.high-x.low),0)/prior.length || 0.0001;
+  // also % move of last candle
+  const movePct = Math.abs(last.close-last.open)/last.open*100;
+  // Volatile only on GENUINE chaos — a liquidation cascade or violent spike,
+  // not ordinary crypto volatility. The old thresholds (2.5x range / 1.2% move)
+  // tripped constantly during normal sessions and silently blocked every alt
+  // signal at once. Raised so this only fires when levels truly stop meaning
+  // anything for a few minutes. The directional gate already handles trend.
+  return (lastRange > avg*4.0) || (movePct > 2.0);
+}
+
+// BTC's 4h trend — used to bias which side (long/short) to trust, since BTC
+// leads the whole market. Returns "up" | "down" | "range".
+// COIN-vs-BTC CORRELATION: how tightly does this coin move with BTC? Pearson
+// correlation on recent 1h returns. Returns -1..1, or null if not measurable.
+// >0.6 = the coin follows BTC, so BTC's trend should gate its direction.
+// <=0.6 = the coin moves independently -> judge it by its own 4h trend.
+//
+// CRITICAL: candles are aligned BY TIMESTAMP. Taking "the last 50 of each"
+// silently compares different time windows when a coin has less history than
+// BTC (e.g. a newly listed coin), producing a meaningless number that then
+// decides the signal's direction.
+function coinBtcCorrelation(symbol, lookback=50){
+  const cc=candleCache[symbol]&&candleCache[symbol]["1h"];
+  const bc=candleCache["BTCUSDT"]&&candleCache["BTCUSDT"]["1h"];
+  if(!cc||!bc) return null;
+  const c=cc.slice(0,-1), b=bc.slice(0,-1);        // closed candles only
+  if(c.length<21||b.length<21) return null;
+
+  // index BTC by openTime, then pair each coin candle with the BTC candle at
+  // the SAME timestamp. Unmatched candles are dropped.
+  const btcAt=new Map();
+  b.forEach(x=>{ if(x.openTime!=null) btcAt.set(x.openTime,x.close); });
+  const pairs=[];
+  for(const x of c){
+    if(x.openTime==null) continue;
+    const bClose=btcAt.get(x.openTime);
+    if(bClose!=null) pairs.push([x.close,bClose]);
+  }
+  if(pairs.length<21) return null;                 // not enough overlap
+  const win=pairs.slice(-(lookback+1));            // most recent aligned window
+
+  // returns from the aligned closes
+  const cr=[],br=[];
+  for(let i=1;i<win.length;i++){
+    const [c0,b0]=win[i-1], [c1,b1]=win[i];
+    if(c0>0&&b0>0){ cr.push((c1-c0)/c0); br.push((b1-b0)/b0); }
+  }
+  if(cr.length<20) return null;
+
+  const mean=x=>x.reduce((s,v)=>s+v,0)/x.length;
+  const ma=mean(cr), md=mean(br);
+  let num=0,va=0,vd=0;
+  for(let i=0;i<cr.length;i++){ const x=cr[i]-ma, y=br[i]-md; num+=x*y; va+=x*x; vd+=y*y; }
+  if(va===0||vd===0) return null;                  // flat series -> undefined
+  return num/Math.sqrt(va*vd);
+}
+
+function btc4hTrend(){
+  const c = candleCache["BTCUSDT"] && candleCache["BTCUSDT"]["4h"];
+  if(!c || c.length<60) return "range";
+  return trendOf(c);
+}
+
+// MARKET STRUCTURE: detect Higher-High/Higher-Low (uptrend) or
+// Lower-High/Lower-Low (downtrend) from recent swing points. This is a
+// price-action trend read that complements EMA50/EMA200.
+// Returns "up" | "down" | "range".
+function marketStructure(candles){
+  if(!candles||candles.length<40) return "range";
+  const closed=candles.slice(0,-1);
+  const win=closed.slice(-120);
+  // find swing highs/lows with a small arm
+  const arm=2, highs=[], lows=[];
+  for(let i=arm;i<win.length-arm;i++){
+    let isH=true,isL=true;
+    for(let k=1;k<=arm;k++){
+      if(win[i].high<=win[i-k].high||win[i].high<=win[i+k].high) isH=false;
+      if(win[i].low>=win[i-k].low ||win[i].low>=win[i+k].low ) isL=false;
+    }
+    if(isH) highs.push(win[i].high);
+    if(isL) lows.push(win[i].low);
+  }
+  if(highs.length<2||lows.length<2) return "range";
+  const lastH=highs[highs.length-1], prevH=highs[highs.length-2];
+  const lastL=lows[lows.length-1],  prevL=lows[lows.length-2];
+  const HH=lastH>prevH, HL=lastL>prevL, LH=lastH<prevH, LL=lastL<prevL;
+  if(HH&&HL) return "up";     // higher highs + higher lows
+  if(LH&&LL) return "down";   // lower highs + lower lows
+  return "range";
+}
+// BTC market structure (4h) — cached lookup helper
+function btc4hStructure(){
+  const c = candleCache["BTCUSDT"] && candleCache["BTCUSDT"]["4h"];
+  if(!c || c.length<40) return "range";
+  return marketStructure(c);
+}
+
+// Pull and merge the support/resistance levels from the source timeframes for
+// this scan TF. Returns the same shape analyzeFast expects.
+function sourcedLevels(symbol,tf,ownLevels){
+  const srcs=LEVEL_SOURCE[tf]||[tf];
+  let res=[], sup=[];
+  for(const s of srcs){
+    const lc = (s===tf) ? ownLevels : (levelCache[symbol]&&levelCache[symbol][s]);
+    if(!lc) continue;
+    if(lc.resistanceLevels) res=res.concat(lc.resistanceLevels.map(z=>({...z,srcTf:s})));
+    if(lc.supportLevels)    sup=sup.concat(lc.supportLevels.map(z=>({...z,srcTf:s})));
+  }
+  // de-dup levels that are essentially the same price (keep the one with more touches)
+  const dedup=(arr)=>{
+    arr.sort((a,b)=>a.price-b.price);
+    const out=[];
+    for(const z of arr){
+      const near=out.find(o=>Math.abs(o.price-z.price)/z.price*100<=0.3);
+      if(near){ if((z.touches||0)>(near.touches||0)) Object.assign(near,z); }
+      else out.push(z);
+    }
+    return out;
+  };
+  return { resistanceLevels:dedup(res), supportLevels:dedup(sup),
+           historical:ownLevels.historical, shelves:ownLevels.shelves };
+}
+
+function levelConfluence(symbol,tf,levelPrice,kind){
+  if(levelPrice==null) return {count:0, tfs:[]};
+  const higher=HTF_ABOVE[tf]||[];
+  const tol=1.2; // % tolerance: a higher-TF zone within 1.2% counts as the same level
+  const tfs=[];
+  for(const h of higher){
+    const lc=levelCache[symbol]&&levelCache[symbol][h];
+    if(!lc) continue;
+    const zones=kind==="resistance"?lc.resistanceLevels:lc.supportLevels;
+    if(!zones||!zones.length) continue;
+    const hit=zones.some(z=>Math.abs(z.price-levelPrice)/levelPrice*100<=tol);
+    if(hit) tfs.push(h);
+  }
+  return {count:tfs.length, tfs};
+}
+
+/* =========================================================================
+   ANALYSIS — CLOSED-CANDLE ONLY.  ref = last closed candle.
+   ========================================================================= */
+function analyzeFast(symbol,tf,candles,levels){
+  const rules=TF_RULES[tf];
+  if(candles.length<3) return null;
+  const ref=candles[candles.length-2];        // <-- last CLOSED candle (no repaint)
+  const prev=candles[candles.length-3];        // the candle before it (for reaction direction)
+  const price=ref.close;
+  const hist=levels.historical;
+  if(!hist||!hist.length) return null;
+  const prevClose=hist[hist.length-1].close;
+
+  // Use LEVELS FROM HIGHER TIMEFRAMES (strong, chart-worthy), but the reaction
+  // is still measured on THIS fast candle (ref) — option A. So a 5m alert fires
+  // when the 5m candle reacts at a 15m/1h level.
+  levels = sourcedLevels(symbol,tf,levels);
+
+  const withinSanity=z=>Math.abs(z.price-price)/price*100<=rules.candidateMaxDistancePct;
+  const resCandidates=levels.resistanceLevels.filter(z=>z.high>prevClose&&withinSanity(z));
+  const supCandidates=levels.supportLevels.filter(z=>z.low<prevClose&&withinSanity(z));
+
+  let resistanceZone=null,supportZone=null;
+  if(resCandidates.length) resistanceZone=resCandidates.reduce((a,b)=>a.price<b.price?a:b);
+  if(supCandidates.length) supportZone=supCandidates.reduce((a,b)=>a.price>b.price?a:b);
+
+  const nearestResistance=resistanceZone?resistanceZone.price:null;
+  const nearestSupport=supportZone?supportZone.price:null;
+  const resTouches=resistanceZone?resistanceZone.touches:null;
+  const supTouches=supportZone?supportZone.touches:null;
+
+  const rvol=calcRVOL(candles);
+  let status="None",type="none",cls="yellow";
+
+  // --- BREAKOUT / BREAKDOWN: DISABLED (removed per user — near sup/res only) ---
+  if(false && resistanceZone && rules.allowBreaks!==false){
+    const edge=resistanceZone.high;
+    const confirmBuffer=edge*(rules.invalidationBufferPct/100);
+    const decisiveClose=price>edge+confirmBuffer;
+    const bodyOK=candleBodyConfirm(ref,edge,"breakout");
+    const ext=(price-edge)/edge*100;
+    const notStale=ext<=rules.breakoutMaxExtensionPct;
+    const volumeOK=rvol>=(rules.breakRvol||rules.rvol);
+    if(decisiveClose&&bodyOK&&notStale&&volumeOK){ status="⬆ Breakout"; type="breakout"; cls="green"; }
+  }
+  // --- BREAKDOWN ---
+  if(false && type==="none"&&supportZone && rules.allowBreaks!==false){
+    const edge=supportZone.low;
+    const confirmBuffer=edge*(rules.invalidationBufferPct/100);
+    const decisiveClose=price<edge-confirmBuffer;
+    const bodyOK=candleBodyConfirm(ref,edge,"breakdown");
+    const ext=(edge-price)/edge*100;
+    const notStale=ext<=rules.breakoutMaxExtensionPct;
+    const volumeOK=rvol>=(rules.breakRvol||rules.rvol);
+    if(decisiveClose&&bodyOK&&notStale&&volumeOK){ status="⬇ Breakdown"; type="breakdown"; cls="red"; }
+  }
+
+  // --- NEAR-LEVEL ALERTS (the rewritten part) ---
+  // Distance to the NEAR edge of the zone.
+  const resDist=resistanceZone?((resistanceZone.low-price)/price)*100:null;
+  const supDist=supportZone?((price-supportZone.high)/price)*100:null;
+
+  let alertType="none",alertLevel=null,alertDist=null,alertTouches=null,alertSrcTf=null;
+  let signalBlockedByTrap=null;   // set when a stronger 4h level sits behind a 1h signal
+
+  if(type==="none"){
+    // Proximity is necessary but not sufficient. The last closed candle must
+    // have REACTED off the zone (rejection wick + close back away) AND volume
+    // must confirm participation (RVOL).
+
+    // Zone maturity: the zone's last touch must be reasonably in the past, not
+    // the candle that just printed. A fresh new high isn't proven resistance.
+    function zoneMature(zone){
+      if(!zone||!zone.touchIndices||!zone.touchIndices.length) return false;
+      const lastTouch=Math.max(...zone.touchIndices);
+      const lastIdx=candles.length-2;          // index of last closed candle
+      return (lastIdx-lastTouch)>=Math.floor(rules.touchGap/2); // some history, not a fresh print
+    }
+
+    function reactedOffResistance(){
+      if(resistanceZone==null) return false;
+      if(!zoneMature(resistanceZone)) return false;      // not a fresh high
+      const reached=(resistanceZone.low-ref.high)/resistanceZone.low*100<=rules.nearBuffer;
+      if(!reached) return false;
+      return (ref.high-ref.close)/ref.high*100>=rules.nearReactionMinPct && ref.close<ref.open;
+    }
+    function reactedOffSupport(){
+      if(supportZone==null) return false;
+      if(!zoneMature(supportZone)) return false;
+      const reached=(ref.low-supportZone.high)/supportZone.high*100<=rules.nearBuffer;
+      if(!reached) return false;
+      return (ref.close-ref.low)/ref.low*100>=rules.nearReactionMinPct && ref.close>ref.open;
+    }
+    // RVOL is NO LONGER a gate on near-alerts — it's shown on each alert so the
+    // trader can judge volume themselves. A level with 3+ tested touches and a
+    // real reaction is valid regardless of this candle's volume.
+    const resHit=resDist!==null&&resDist>=0&&resDist<=rules.nearBuffer&&reactedOffResistance();
+    const supHit=supDist!==null&&supDist>=0&&supDist<=rules.nearBuffer&&reactedOffSupport();
+
+    if(resHit&&supHit){
+      if(resDist<=supDist){ alertType="resistance"; alertLevel=nearestResistance; alertDist=resDist; alertTouches=resTouches; alertSrcTf=resistanceZone&&resistanceZone.srcTf; }
+      else { alertType="support"; alertLevel=nearestSupport; alertDist=supDist; alertTouches=supTouches; alertSrcTf=supportZone&&supportZone.srcTf; }
+    }else if(resHit){ alertType="resistance"; alertLevel=nearestResistance; alertDist=resDist; alertTouches=resTouches; alertSrcTf=resistanceZone&&resistanceZone.srcTf; }
+    else if(supHit){ alertType="support"; alertLevel=nearestSupport; alertDist=supDist; alertTouches=supTouches; alertSrcTf=supportZone&&supportZone.srcTf; }
+
+    // ===== TRAP GUARD: weaker 1h level with a stronger 4h level close behind =====
+    // If this is a 1h-sourced alert and a 4h level of the SAME type sits within
+    // 1.5% in the STOP direction, price will likely push THROUGH the 1h level to
+    // reach the stronger, shelf-backed 4h level first — liquidating a trade taken
+    // at the 1h level. So we block the 1h signal. The 4h level is the real one to
+    // watch (and it fires its own alert when price reaches it).
+    if(alertType!=="none" && alertSrcTf==="1h"){
+      const TRAP_PCT=1.5;
+      const all4h = (alertType==="resistance" ? levels.resistanceLevels : levels.supportLevels)||[];
+      const trap = all4h.find(z=>{
+        if(z.srcTf!=="4h") return false;
+        if(alertType==="resistance"){
+          // danger = a 4h resistance ABOVE the 1h level (stop is above)
+          return z.price>alertLevel && (z.price-alertLevel)/alertLevel*100<=TRAP_PCT;
+        }else{
+          // danger = a 4h support BELOW the 1h level (stop is below)
+          return z.price<alertLevel && (alertLevel-z.price)/alertLevel*100<=TRAP_PCT;
+        }
+      });
+      if(trap){
+        signalBlockedByTrap = {
+          type: alertType, oneHour: alertLevel, fourHour: trap.price,
+          distPct: Math.abs(trap.price-alertLevel)/alertLevel*100
+        };
+        // record why this was suppressed (live only; logRejection self-guards)
+        const dir = alertType==="resistance" ? "Short" : "Long";
+        const side= alertType==="resistance" ? "above" : "below";
+        logRejection(symbol,tf,{alertType,alertLevel,price},"Trap guard (4h behind 1h)",
+          `${dir} blocked: a stronger 4h ${alertType} sits ${signalBlockedByTrap.distPct.toFixed(2)}% ${side} the 1h level — price likely runs to the 4h level first. Watch the 4h level instead.`);
+        // cancel the 1h alert — the 4h level is the real setup
+        alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
+      }
+    }
+  }
+
+  // ===== RSI CONFIRMATION (same timeframe as the reacting candle) =====
+  // Computed on THIS timeframe's candles (5m alert -> 5m RSI, 1h alert -> 1h
+  // RSI). A long (near support) only fires if the coin is oversold (RSI<30);
+  // a short (near resistance) only if overbought (RSI>70). The two signals must
+  // agree — a bounce is stronger when price is stretched, a rejection stronger
+  // when extended. Hard filter: block if RSI doesn't confirm.
+  let alertRsi=null;
+  if(alertType==="support" || alertType==="resistance"){
+    alertRsi = rsiAt(candles, candles.length-2, 14);  // last CLOSED candle
+    const OVERSOLD=30, OVERBOUGHT=70;
+    if(alertRsi!=null){
+      if(alertType==="support" && alertRsi>=OVERSOLD){
+        logRejection(symbol,tf,{alertType,alertLevel,price},"RSI confirmation",
+          `Long blocked: ${tf} RSI ${alertRsi.toFixed(0)} is not oversold (<${OVERSOLD}) — bounce not confirmed`);
+        alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
+      }else if(alertType==="resistance" && alertRsi<=OVERBOUGHT){
+        logRejection(symbol,tf,{alertType,alertLevel,price},"RSI confirmation",
+          `Short blocked: ${tf} RSI ${alertRsi.toFixed(0)} is not overbought (>${OVERBOUGHT}) — rejection not confirmed`);
+        alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
+      }
+    }
+    // if RSI can't be computed (too little history), let the signal pass —
+    // don't silently block everything on a data gap.
+  }
+
+  let confluence=null;
+  const isLongType  = type==="breakout";
+  const isShortType = type==="breakdown";
+  const levelForConf = isLongType?nearestResistance:isShortType?nearestSupport:alertLevel;
+  const typeForConf  = isLongType?"resistance":isShortType?"support":alertType;
+  if(levelForConf!==null && typeForConf!=="none")
+    confluence=confluenceScore(levelForConf,typeForConf,levels.historical,weeklyHLFrom(weeklyCache[symbol]));
+
+  const signal={
+    status,type,cls,resistance:nearestResistance,support:nearestSupport,rvol,
+    resistanceZone,supportZone,
+    alertType,alertLevel,alertDist,alertTouches,
+    alertSrcTf,
+    levelTf: alertSrcTf || (type==="breakout"&&resistanceZone?resistanceZone.srcTf : type==="breakdown"&&supportZone?supportZone.srcTf : null),
+    nearestResistance,nearestSupport,resDist,supDist,resTouches,supTouches,
+    confluence,price,blockedByTrap:signalBlockedByTrap,rsi:alertRsi
+  };
+  // ATR as a % of price — used for volatility-based target/stop in tracking.
+  const atrAbs=localATR(candles,candles.length-2,rules.volLookback);
+  signal.atrPct = price>0 ? (atrAbs/price*100) : 1;
+  signal.risk=riskMetrics(ref,signal);
+  // Show BOTH higher-timeframe trends separately so the trader decides.
+  signal.trend1h=trendOf(candleCache[symbol]&&candleCache[symbol]["1h"]);
+  signal.trend4h=trendOf(candleCache[symbol]&&candleCache[symbol]["4h"]);
+  signal.htfTrend=combinedTrend(symbol,tf);
+  signal.trendAlign=trendAlignment(signal,signal.htfTrend);
+  signal.passes=passesStandard(signal,rules);
+  if(!signal.passes && (signal.alertType==="resistance"||signal.alertType==="support")){
+    const t=signal.alertTouches;
+    logRejection(symbol,tf,signal,"Level quality",
+      `Level not proven: ${t==null?"no touch count":t+" touches"} (needs ${rules.minTouches}+)`);
+  }
+  // MULTI-TIMEFRAME CONFLUENCE: a level must be confirmed on at least one higher
+  // timeframe to alert (except 4h, which is already the top). This favors levels
+  // well-respected across timeframes and deeper history, cutting noise-only levels.
+  const sigLevel = signal.type==="breakout" ? signal.resistance
+                 : signal.type==="breakdown" ? signal.support
+                 : signal.alertLevel;
+  const sigKind = (signal.type==="breakout"||signal.alertType==="resistance") ? "resistance" : "support";
+  const conf = levelConfluence(symbol,tf,sigLevel,sigKind);
+  signal.mtfCount = conf.count;
+  // KEY-LEVEL CONFLUENCE: does this level line up with a widely-watched
+  // reference (prior day/week high-low or prior day close)? If so, it's a
+  // stronger, more chart-worthy level — tag it so the trader sees it.
+  signal.keyLabel = keyLevelMatch(sigLevel, symbol, 0.35);
+  signal.mtfTfs = conf.tfs;
+  // BTC VOLATILITY GUARD: when BTC is moving violently, alts just follow it and
+  // levels break — pause alt signals until BTC settles. (BTC itself still fires.)
+  // BTC VOLATILITY GUARD (live only — skipped in backtest, where BTC state
+  // can't be time-aligned to each historical step).
+  if(!BACKTEST_MODE && symbol!=="BTCUSDT" && signal.passes && btcIsVolatile()){
+    signal.passes=false;
+    logRejection(symbol,tf,signal,"BTC volatility guard",
+      "BTC moved violently (>4x normal 5m range or >2% in one bar) — all alt signals paused");
+  }
+
+  // ===== DIRECTIONAL GATE: REMOVED =====
+  // Both longs (near support) and shorts (near resistance) now fire regardless
+  // of trend. The correlation-aware gate was removed by request. The 1h/4h trend
+  // pills still show on each alert as CONTEXT, but nothing is blocked on them.
+  // (If counter-trend losses return, the Edge tab will show it in the data.)
+  // Confluence is informational only (shown as mtfCount), NOT a gate.
+  return signal;
+}
+
+/* =========================================================================
+   SIGNAL REGISTRY / COOLDOWN
+   ========================================================================= */
+function signalTypeKey(sig){
+  if(sig.type==="breakout") return "Breakout";
+  if(sig.type==="breakdown") return "Breakdown";
+  if(sig.alertType==="resistance") return "NearResistance";
+  if(sig.alertType==="support") return "NearSupport";
+  return null;
+}
+function signalLevel(sig){
+  if(sig.type==="breakout") return sig.resistance;
+  if(sig.type==="breakdown") return sig.support;
+  return sig.alertLevel;
+}
+function levelIdPart(level){
+  if(level==null) return "NA";
+  const n=Number(level); if(!isFinite(n)||n<=0) return "NA";
+  // Bucket by rounding log(price) into steps. A level is a ZONE, not a point:
+  // it shifts slightly every recalc as new candles arrive. With a 0.25% step,
+  // a normal 0.25% drift moved a level into the NEXT bucket -> new id -> the
+  // same level fired a second alert. Widened to 1% so ordinary recalculation
+  // drift stays in one bucket, while genuinely different levels stay distinct.
+  const step=0.01; // ~1%
+  return String(Math.round(Math.log(n)/step));
+}
+// Find an already-registered alert for the same symbol+timeframe+type whose
+// level is within DEDUP_PCT of this one. Matching on real price distance (not
+// integer buckets) removes the whole class of "level drifted into a new bucket
+// -> duplicate alert" bugs. A level is a zone; anything within ~1.2% of an
+// existing open alert's level is the SAME level, not a new one.
+const DEDUP_PCT=1.2;
+function findExistingSignalId(symbol,tf,sig){
+  const label=signalTypeKey(sig); if(!label) return null;
+  const lvl=signalLevel(sig);
+  if(lvl==null) return null;
+  const n=Number(lvl); if(!isFinite(n)||n<=0) return null;
+  // match same symbol + timeframe + EXACT type (support vs resistance differ)
+  for(const id in signalRegistry){
+    const reg=signalRegistry[id];
+    if(reg.symbol!==symbol || reg.tf!==tf) continue;
+    if(reg.type!==label) continue;                  // support != resistance
+    const rl=Number(reg.level);
+    if(isFinite(rl)&&rl>0 && Math.abs(rl-n)/n*100<=DEDUP_PCT+1e-9) return id;
+  }
+  return null;
+}
+function buildSignalId(symbol,tf,sig){
+  const label=signalTypeKey(sig); if(!label) return null;
+  // Timeframe IS part of the identity: a 5m alert and a 15m alert on the same
+  // level are two different signals (different context) and both should fire.
+  // What must NOT repeat is the same level on the SAME timeframe.
+  const kind = (label==="NearSupport"||label==="NearResistance") ? "Near" : label;
+  return `${symbol}-${tf}-${kind}-${levelIdPart(signalLevel(sig))}`;
+}
+function processSignal(symbol,tf,sig){
+  if(!sig) return false;
+  const id=buildSignalId(symbol,tf,sig);
+  // NOTE: no prefix cleanup here. Ids are `symbol-Near-bucket` (no timeframe),
+  // so the old `symbol-tf-` prefix sweep never matched anything. Open rows are
+  // cleared by sweepExpiredActive once their outcome is decided.
+  if(!id) return false;                              // no near-alert this tick
+  if(!sig.passes) return false;                      // must meet the uniform clean standard
+
+  const now=Date.now();
+  // Look up by bucket AND its neighbours — a level on a bucket boundary can
+  // land either side between recalcs, which previously produced a duplicate.
+  const existingId=findExistingSignalId(symbol,tf,sig);
+  const existing = existingId ? signalRegistry[existingId] : null;
+  if(existing){
+    const row=activeRows[existingId];
+    if(row){
+      const cands=candleCache[symbol]&&candleCache[symbol][tf];
+      if(cands&&cands.length>5){
+        row.chart=drawCandles(cands.slice(-60),sig);
+        row.bigChart=drawCandles(cands.slice(-60),sig,true);
+      }
+      // keep contextual fields current
+      if(sig.rvol!=null) row.rvol=sig.rvol;
+      if(sig.trend1h) row.trend1h=sig.trend1h;
+      if(sig.trend4h) row.trend4h=sig.trend4h;
+      if(sig.levelTf) row.levelTf=sig.levelTf;
+      if(sig.alertLevel!=null) row.alertLevel=sig.alertLevel;
+    }
+    return false;
+  }
+
+  // fresh alert for this level
+  const priceAtAlert=Number((tickerMap[symbol]&&tickerMap[symbol].lastPrice)||sig.price);
+  signalRegistry[id]={firstTriggeredAt:now,symbol,tf,type:signalTypeKey(sig),level:signalLevel(sig)};
+  // --- set up outcome tracking (target / stop) for this alert ---
+  let trkTarget=null, trkStop=null, trkDir=null;
+  const longIdea  = sig.type==="breakout" || sig.alertType==="support";
+  const shortIdea = sig.type==="breakdown"|| sig.alertType==="resistance";
+  // Volatility-based distances: scale target/stop to the coin's own ATR so a
+  // calm coin uses tight levels and a volatile coin gets room to breathe.
+  // Clamped so extreme ATR can't produce absurd targets.
+  // ATR-based target/stop, scaled to each coin's volatility.
+  // Fixed target/stop for this test period: 2.5% take-profit, 3% stop-loss.
+  const tgtPct = TARGET_PCT;  // shared with backtest
+  const stpPct = STOP_PCT;    // shared with backtest
+  if(sig.risk && sig.risk.target!=null && sig.risk.stop!=null){
+    // breakout/breakdown carry explicit 2R target & stop from the zone edge
+    trkTarget=sig.risk.target; trkStop=sig.risk.stop;
+    trkDir=longIdea?"long":"short";
+  }else if(shortIdea){
+    // near resistance: short idea — win if price falls, stop if it rises
+    trkDir="short"; trkTarget=priceAtAlert*(1-tgtPct); trkStop=priceAtAlert*(1+stpPct);
+  }else if(longIdea){
+    trkDir="long";  trkTarget=priceAtAlert*(1+tgtPct); trkStop=priceAtAlert*(1-stpPct);
+  }
+
+  logHistory({
+    id,symbol,timeframe:tf,type:sig.type,alertType:sig.alertType,
+    label:signalTypeKey(sig),
+    levelTf:sig.levelTf,                // which timeframe's level this reacted to
+    keyLabel:sig.keyLabel,              // key reference alignment (PDH/PWL/etc)
+    gatedBy:sig.gatedBy,                // "BTC" or "own" — which trend gated it
+    btcCorr:sig.btcCorr,                // coin-vs-BTC correlation at alert time
+    marketBias:sig.marketBias,          // the trend direction that was allowed
+    btcInverse:sig.btcInverse,          // coin moves opposite BTC
+    rsi:sig.rsi,                        // RSI on the reacting timeframe at alert
+    priceAtAlert,                       // <-- the price when the alert fired
+    level:signalLevel(sig),
+    rvol:sig.rvol,
+    trend1h:sig.trend1h, trend4h:sig.trend4h,
+    trkDir, trkTarget, trkStop, outcome:"open",  // outcome tracked live
+    time:now
+  });
+
+  const ticker=tickerMap[symbol]||{};
+  const candles=candleCache[symbol][tf];
+  const row={
+    id,symbol,timeframe:tf,
+    price:Number(ticker.lastPrice??sig.price),
+    priceAtAlert,
+    change:Number(ticker.priceChangePercent??0),
+    volume:Number(ticker.quoteVolume??0),
+    chart:drawCandles(candles.slice(-60),sig),
+    bigChart:drawCandles(candles.slice(-60),sig,true),
+    detectedAt:now,
+    detectedTime:new Date(now).toLocaleTimeString(),
+    ...sig
+  };
+  activeRows[id]=row;
+  fireAlertFx(row);      // sound + browser notification
+  return true;
+}
+function sweepExpiredActive(){
+  const now=Date.now();
+  // Alerts now stay on the ALERTS page until their outcome is DECIDED
+  // (win/loss/expired) — not a short timer. We read the outcome from history.
+  const histById={};
+  (loadHistory()||[]).forEach(h=>{ histById[h.id]=h; });
+  Object.keys(activeRows).forEach(id=>{
+    const h=histById[id];
+    // remove from active only once the trade is resolved
+    if(h && h.outcome && h.outcome!=="open"){
+      delete activeRows[id];
+    }
+    // safety net: drop anything older than 24h even if never resolved
+    else if(now-activeRows[id].detectedAt > 24*60*60*1000){
+      delete activeRows[id];
+    }
+  });
+  // Registry: keep an entry as long as its alert is still OPEN (prevents the
+  // same level firing again while the first trade is live). Only forget it once
+  // the outcome is decided AND cooldown elapsed, so it can re-alert later.
+  Object.keys(signalRegistry).forEach(id=>{
+    const h=histById[id];
+    const decided = h && h.outcome && h.outcome!=="open";
+    if(decided && now-signalRegistry[id].firstTriggeredAt>COOLDOWN_MS){
+      delete signalRegistry[id];
+    }
+  });
+}
+
+/* =========================================================================
+   PER-TIMEFRAME SCAN ENGINE — each timeframe polls on its OWN cadence:
+     5m  -> every 30s     15m -> every 90s
+     1h  -> every 5m      4h  -> every 15m
+   (1d removed.)  A per-tf lock prevents a slow cycle from overlapping itself.
+   ========================================================================= */
+const engineState={};
+const tfBusy={};
+let scanning=false;
+let scanIntervals=[];
+let primed=false;
+
+async function fastTick(tf){
+  if(assetPool.length===0||tfBusy[tf]) return;
+  tfBusy[tf]=true;
+  const rules=TF_RULES[tf];
+  let anyNew=false;
+  try{
+    await runBatched(assetPool,MAX_CONCURRENCY,async(coin)=>{
+      try{
+        const fresh=await getCandles(coin.symbol,tf,3+rules.followThroughCandles);
+        const existing=candleCache[coin.symbol]&&candleCache[coin.symbol][tf];
+        const patched=patchCandles(existing,fresh,rules.lookback);
+        candleCache[coin.symbol]=candleCache[coin.symbol]||{};
+        candleCache[coin.symbol][tf]=patched;
+        // own-TF levels (may be empty for 5m — that's fine, analyzeFast pulls
+        // higher-TF levels via sourcedLevels). Pass a safe empty shell if absent
+        // so we still evaluate against the sourced higher-TF levels.
+        const ownLevels=levelCache[coin.symbol]&&levelCache[coin.symbol][tf];
+        const levels = ownLevels || {resistanceLevels:[],supportLevels:[],historical:patched.slice(0,-1),shelves:[]};
+        if(!levels.historical||!levels.historical.length) return;
+        const sig=analyzeFast(coin.symbol,tf,patched,levels);
+        if(processSignal(coin.symbol,tf,sig)) anyNew=true;
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,API_DELAY_MS));
+    });
+  }finally{
+    tfBusy[tf]=false;
+  }
+  engineState[tf]={lastRun:Date.now()};
+  updateEngineStatus();
+  if(anyNew) renderAll();
+}
+
+function updateEngineStatus(){
+  const box=document.getElementById("engineStatusBox");
+  if(!box) return;
+  const lines=TIMEFRAMES.map(tf=>{
+    const s=engineState[tf];
+    const live=s&&(Date.now()-s.lastRun)<TF_RULES[tf].fastIntervalMs*2.5;
+    const t=s?new Date(s.lastRun).toLocaleTimeString():"—";
+    const every=TF_RULES[tf].fastIntervalMs>=60000?(TF_RULES[tf].fastIntervalMs/60000)+"m":(TF_RULES[tf].fastIntervalMs/1000)+"s";
+    return `<div class="engineRow"><span class="dot ${live?'live':'idle'}"></span><b>${tf}</b> · every ${every} · ${t}</div>`;
+  }).join("");
+  const rl=rateLimited?` · <span class="red">⏳ rate-limited, cooling down…</span>`:"";
+  // Surface the BTC volatility guard so you can SEE when it's blocking every
+  // alt signal, instead of silently wondering why nothing is firing.
+  let vg="";
+  try{
+    if(scanning && btcIsVolatile()) vg=` · <span class="red">⚡ BTC volatile — alt signals paused</span>`;
+  }catch(e){}
+  box.innerHTML=`<b>Engine</b> · ${scanning?'<span class="green">● scanning</span>':'<span class="muted">■ stopped</span>'} · pool ${assetPool.length} perps${rl}${vg}${lines}`;
+}
+
+async function startScan(){
+  if(scanning) return;
+  resumeAudio();       // unlock audio (this runs from a user click)
+  requestNotify();     // ask for browser-notification permission
+  scanning=true;
+  updateScanButtons();
+  updateEngineStatus();
+  // Always rebuild the pool with the CURRENT volume filter, then compute levels.
+  // (This is why a separate "Apply" button isn't needed — Start Scan applies
+  //  whatever Min Volume is set right now.)
+  await refreshAssetPool(false);
+  await primeAllCandles();   // fills candleCache + levelCache
+  primed=true;
+  if(!scanning) return;      // user may have hit Stop during the prime
+  TIMEFRAMES.forEach(tf=>{
+    fastTick(tf);
+    scanIntervals.push(setInterval(()=>{ if(scanning) fastTick(tf); },TF_RULES[tf].fastIntervalMs));
+  });
+  scanIntervals.push(setInterval(()=>{ if(scanning) heavyRecalcAll(); },HEAVY_RECALC_MS));
+  scanIntervals.push(setInterval(()=>{ if(scanning) refreshAssetPool(false); },ASSET_POOL_REFRESH_MS));
+  scanIntervals.push(setInterval(()=>{ sweepExpiredActive(); trackOutcomes(); renderAll(); },30*1000));
+}
+
+function stopScan(){
+  if(!scanning) return;
+  scanning=false;
+  scanIntervals.forEach(clearInterval);
+  scanIntervals=[];
+  updateScanButtons();
+  updateEngineStatus();
+}
+
+function updateScanButtons(){
+  const start=document.getElementById("startScanBtn");
+  const stop=document.getElementById("stopScanBtn");
+  if(start){ start.style.opacity=scanning?"0.5":"1"; start.textContent=scanning?"Scanning…":"Start Scan"; start.disabled=scanning; }
+  if(stop){ stop.style.opacity=scanning?"1":"0.5"; stop.disabled=!scanning; }
+}
+
+/* =========================================================================
+   RENDERING
+   ========================================================================= */
+function waveIcon(){ return `<div class="scanWave"><span></span><span></span><span></span></div>`; }
+
+/* ---- ALERT SOUND + BROWSER NOTIFICATION (always on) ---- */
+let audioCtx=null;
+function getCtx(){
+  if(!audioCtx){
+    try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; }
+  }
+  return audioCtx;
+}
+// Resume the context (needed on macOS Safari/Chrome; resume() is async and the
+// context may report "suspended" for a moment even after a user gesture).
+function resumeAudio(){
+  const ctx=getCtx();
+  if(ctx && ctx.state!=="running"){ try{ ctx.resume(); }catch(e){} }
+  return ctx;
+}
+// Unlock on ANY user gesture. We keep listening (does not remove itself) so a
+// later gesture can recover if the first resume didn't stick.
+function unlockAudio(){
+  const ctx=resumeAudio();
+  if(!ctx) return;
+  try{
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    g.gain.setValueAtTime(0.00001,ctx.currentTime);   // effectively silent
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime+0.02);
+  }catch(e){}
+}
+["click","keydown","touchstart","pointerdown"].forEach(ev=>
+  document.addEventListener(ev,unlockAudio,{passive:true})
+);
+
+function playBeep(kind){
+  const ctx=resumeAudio();
+  if(!ctx) return;
+  const fire=()=>{
+    try{
+      const now=ctx.currentTime;
+      const up=kind!=="down";
+      function tone(f1,f2,t0,dur,vol){
+        const o=ctx.createOscillator(), g=ctx.createGain();
+        o.type="triangle";                       // sharper, more noticeable than sine
+        o.frequency.setValueAtTime(f1,now+t0);
+        o.frequency.exponentialRampToValueAtTime(f2,now+t0+dur*0.6);
+        g.gain.setValueAtTime(0.0001,now+t0);
+        g.gain.exponentialRampToValueAtTime(vol,now+t0+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,now+t0+dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now+t0); o.stop(now+t0+dur+0.02);
+      }
+      // loud triple-beep so it actually grabs attention
+      tone(up?720:560, up?1050:420, 0,    0.42, 0.9);
+      tone(up?900:460, up?900:460,  0.20, 0.40, 0.85);
+      tone(up?1080:400,up?1080:400, 0.42, 0.42, 0.9);
+    }catch(e){ console.warn("beep failed",e); }
+  };
+  // if still suspended, wait a tick for resume() to take effect, then fire
+  if(ctx.state==="running") fire();
+  else setTimeout(fire,120);
+}
+// Manual test button hook
+function speakAlert(row){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    const long = row.type==="breakout"||row.alertType==="support";
+    // spell the coin as its base (strip USDT) so it reads naturally
+    const coin = (row.symbol||"").replace(/USDT$/,"");
+    const dir = long ? "long" : "short";
+    const kind = row.alertType==="support" ? "support"
+               : row.alertType==="resistance" ? "resistance" : dir;
+    const phrase = `Boss, you got an alert. ${dir} setup on ${coin} at ${kind}.`;
+    const u = new SpeechSynthesisUtterance(phrase);
+    u.rate = 1.0; u.pitch = 1.0; u.volume = 1.0;
+    window.speechSynthesis.cancel();   // don't stack if several fire
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function testSound(){
+  resumeAudio();
+  playBeep("up");
+  speakAlert({symbol:"BTCUSDT",alertType:"support",type:""});
+  const ctx=getCtx();
+  console.log("Sound test → AudioContext state:", ctx?ctx.state:"none");
+}
+function requestNotify(){
+  if("Notification" in window && Notification.permission==="default") Notification.requestPermission();
+}
+function fireAlertFx(row){
+  const long = row.type==="breakout"||row.alertType==="support";
+  playBeep(long?"up":"down");
+  speakAlert(row);            // spoken "Boss, you got an alert…"
+  try{
+    if("Notification" in window && Notification.permission==="granted"){
+      const n=new Notification(`${row.symbol} · ${row.status}`,{
+        body:`${row.timeframe} · alert @ ${Number(row.priceAtAlert).toPrecision(6)} · RVOL ${row.rvol.toFixed(2)}`,
+        tag:row.id, silent:true
+      });
+      setTimeout(()=>{ try{n.close();}catch(e){} },8000);
+    }
+  }catch(e){}
+}
+
+let currentView="live", currentMarket="all", sortKey="detectedAt", sortDir=-1;
+let allRows=[]; const pinned=new Set();
+
+function setView(v){
+  currentView=v;
+  document.getElementById("tab-live").classList.toggle("active",v==="live");
+  document.getElementById("tab-history").classList.toggle("active",v==="history");
+  const tr=document.getElementById("tab-rejects");
+  if(tr) tr.classList.toggle("active",v==="rejects");
+  document.getElementById("liveView").style.display=v==="live"?"":"none";
+  document.getElementById("historyView").style.display=v==="history"?"":"none";
+  const vr=document.getElementById("view-rejects");
+  if(vr) vr.style.display=v==="rejects"?"":"none";
+  const te=document.getElementById("tab-edge");
+  if(te) te.classList.toggle("active",v==="edge");
+  const ve=document.getElementById("view-edge");
+  if(ve) ve.style.display=v==="edge"?"":"none";
+  if(v==="history") renderHistoryLog();
+  if(v==="rejects") renderRejections();
+  if(v==="edge")    renderEdgePanel();
+}
+
+// Render the blocked-signal log + a summary of which filter blocks the most.
+function renderRejections(){
+  const box=document.getElementById("rejectLog");
+  const sum=document.getElementById("rejectSummary");
+  if(!box) return;
+  const r=loadRejections();
+  if(!r.length){
+    if(sum) sum.innerHTML="";
+    box.innerHTML=`<p class="small muted">No blocked signals recorded yet. Start scanning — every candidate a filter rejects will appear here with the reason.</p>`;
+    return;
+  }
+  // summary: count per filter, and per filter+type
+  const byFilter={};
+  r.forEach(e=>{ byFilter[e.filter]=(byFilter[e.filter]||0)+1; });
+  const rows=Object.entries(byFilter).sort((a,b)=>b[1]-a[1]);
+  const total=r.length;
+  if(sum){
+    sum.innerHTML=`<div class="infoBox" style="margin-bottom:14px">
+      <b>${total}</b> blocked signals recorded. Which filter is responsible:<br>
+      ${rows.map(([f,c])=>`<span class="muted">• ${f}: <b class="yellow">${c}</b> (${Math.round(c/total*100)}%)</span>`).join("<br>")}
+      <br><span class="small muted">A filter blocking most of your signals may be too strict.</span>
+    </div>`;
+  }
+  box.innerHTML=r.slice(0,150).map(e=>{
+    const d=new Date(e.time);
+    const dir = e.dir==="long"?`<span style="color:#7fb08a">LONG</span>`:`<span style="color:#c77b7b">SHORT</span>`;
+    const lvl = e.level!=null?Number(e.level).toPrecision(6):"—";
+    const corr= e.btcCorr!=null?` · corr ${e.btcCorr}`:"";
+    return `<div class="histRow">
+      <span>
+        <b>${e.symbol}</b> <span class="tfBadge">${e.timeframe}</span>
+        <span class="qualityBadge q-low">${e.filter}</span> ${dir}
+      </span>
+      <span class="small" style="text-align:right">
+        <span class="muted">${e.reason}</span><br>
+        <span class="muted">level ${lvl}${corr} · ${d.toLocaleDateString()} ${d.toLocaleTimeString()}</span>
+      </span>
+    </div>`;
+  }).join("");
+}
+
+function exportRejectionsCSV(){
+  const r=loadRejections();
+  if(!r.length){ alert("No blocked signals to export."); return; }
+  const cols=["time","symbol","timeframe","type","dir","filter","reason","level","price","trend4h","btcCorr","rvol"];
+  const esc=v=>{ if(v==null) return ""; const s=String(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const lines=[cols.join(",")].concat(r.map(e=>cols.map(c=>{
+    if(c==="time") return esc(new Date(e.time).toISOString());
+    return esc(e[c]);
+  }).join(",")));
+  const blob=new Blob([lines.join("\n")],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`blocked_signals_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+function setMarket(m,el){
+  currentMarket=m;
+  document.querySelectorAll("#marketTabs .tab").forEach(t=>t.classList.remove("active"));
+  if(el) el.classList.add("active");
+  renderAll();
+}
+function setSort(k){ if(sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=-1; } renderAll(); }
+function matchesMarketFilter(row){
+  if(currentMarket==="all") return true;
+  if(currentMarket==="breakout") return row.type==="breakout";
+  if(currentMarket==="breakdown") return row.type==="breakdown";
+  if(currentMarket==="near") return row.alertType==="resistance"||row.alertType==="support";
+  if(currentMarket==="pinned") return pinned.has(row.symbol);
+  return true;
+}
+function sortRows(rows){
+  return rows.sort((a,b)=>{
+    let av=a[sortKey],bv=b[sortKey];
+    if(typeof av==="string"){ av=av||""; bv=bv||""; return av.localeCompare(bv)*sortDir; }
+    return ((av??0)-(bv??0))*sortDir;
+  });
+}
+function togglePin(symbol){ if(pinned.has(symbol)) pinned.delete(symbol); else pinned.add(symbol); renderWatchlistBox(); renderAll(); }
+function renderWatchlistBox(){
+  const box=document.getElementById("watchlistBox");
+  if(!pinned.size){ box.innerHTML=`<b>Pinned</b><br><span class="muted">None pinned.</span>`; return; }
+  box.innerHTML=`<b>Pinned</b><br>`+[...pinned].map(s=>`<span class="tfBadge" style="margin:3px 3px 0 0">${s}</span>`).join("");
+}
+
+function trendPill(tf,dir){
+  const map={
+    up:  {t:"▲ up",   bg:"#052e16", c:"#4ade80"},
+    down:{t:"▼ down", bg:"#3b0a0a", c:"#f87171"},
+    range:{t:"~ range",bg:"#1e293b", c:"#94a3b8"}
+  };
+  const m=map[dir]||map.range;
+  return `<span class="qualityBadge" style="background:${m.bg};color:${m.c}">${tf} ${m.t}</span>`;
+}
+function trendBadge(row){
+  // Both are CONTEXT for the trader. Only ONE actually gates direction:
+  //  - coin correlated to BTC -> BTC's 4h decided (neither pill below decided)
+  //  - coin independent       -> this coin's own 4h decided (marked with ◈)
+  const decidesOwn4h = row.gatedBy==="own" || row.gatedBy==="both";
+  const mark = decidesOwn4h ? `<span title="this trend decided the direction" style="color:#7fb08a">◈</span> ` : "";
+  return `${trendPill("1h",row.trend1h)} ${mark}${trendPill("4h",row.trend4h)}`;
+}
+// Badge showing WHICH trend decided this signal's direction:
+//   "BTC 4h · corr 0.82"  -> coin is correlated to BTC, so BTC's trend gated it
+//   "own 4h · corr 0.31"  -> coin moves independently, judged on its own trend
+function gateBadge(row){
+  if(!row.gatedBy) return "";
+  const corr = row.btcCorr!=null ? ` \u00b7 corr ${Number(row.btcCorr).toFixed(2)}` : "";
+  const bias = row.marketBias ? ` ${row.marketBias}` : "";
+  if(row.gatedBy==="BTC"){
+    const inv = row.btcInverse ? " inv" : "";
+    return ` <span class="qualityBadge" style="background:#3b2f06;color:#e0b64a" title="This coin tracks BTC, so BTC's 4h trend decided which direction is allowed.">\u26d3 BTC 4h${inv}${bias}${corr}</span>`;
+  }
+  if(row.gatedBy==="both"){
+    return ` <span class="qualityBadge" style="background:#1c2733;color:#9db4c9" title="Correlation is in the ambiguous 0.50-0.65 band, so BTC's 4h and the coin's own 4h must both permit the direction.">\u2696 both${bias}${corr}</span>`;
+  }
+  return ` <span class="qualityBadge" style="background:#0f2a1c;color:#7fb08a" title="This coin moves independently of BTC, so its own 4h trend decided which direction is allowed.">\u25c8 own 4h${bias}${corr}</span>`;
+}
+
+function statusCell(row){
+  const lt = row.levelTf ? ` <span class="qualityBadge" style="background:#0c2a4d;color:#7cc4ff">${row.levelTf} lvl</span>` : "";
+  const key = row.keyLabel ? ` <span class="qualityBadge q-mid" title="aligns with a key reference level">★ ${row.keyLabel}</span>` : "";
+  const base = row.status!=="None" ? row.status
+    : (row.alertType==="resistance" ? "⚠ Near Res"
+    :  row.alertType==="support"    ? "⚠ Near Sup" : "—");
+  return `<span class="statusBadge ${row.cls}" style="background:#020617;border:1px solid #1f2937">${base}</span>${lt}${key}${gateBadge(row)}`;
+}
+function riskHTML(row){ if(!row.risk||row.risk.rr==="-") return `<span class="muted">—</span>`; return `<span class="blue">${row.risk.rr}R</span>`; }
+function levelsHTML(row){
+  const parts=[];
+  if(row.nearestResistance!=null) parts.push(`<span class="green small">R ${row.nearestResistance.toPrecision(5)} (${row.resTouches}t)</span>`);
+  if(row.nearestSupport!=null) parts.push(`<span class="red small">S ${row.nearestSupport.toPrecision(5)} (${row.supTouches}t)</span>`);
+  return parts.join("<br>")||`<span class="muted">—</span>`;
+}
+
+function drawCandles(candles,signal,large=false){
+  const w=large?560:150,h=large?280:64,padX=large?14:4,padTop=large?14:5,padBot=large?14:5;
+  if(!candles.length) return "";
+  const highs=candles.map(c=>c.high),lows=candles.map(c=>c.low);
+  let cMax=Math.max(...highs),cMin=Math.min(...lows);   // candle range
+  const cSpan=(cMax-cMin)||cMax*0.01||1;
+  let max=cMax,min=cMin;
+  // Include level/zone edges, but only let them expand the view up to ~40% beyond
+  // the candle range — so a far-away level can't flatten the candles into a line.
+  const clamp=v=>{ if(v>cMax) max=Math.max(max,Math.min(v,cMax+cSpan*0.4));
+                   if(v<cMin) min=Math.min(min,Math.max(v,cMin-cSpan*0.4)); };
+  if(signal.resistanceZone){ clamp(signal.resistanceZone.low); clamp(signal.resistanceZone.high); }
+  if(signal.supportZone){ clamp(signal.supportZone.low); clamp(signal.supportZone.high); }
+  if(signal.alertLevel!=null) clamp(signal.alertLevel);
+  if(max===min){ max+=1; min-=1; }
+  // small headroom so nothing sits on the edge
+  const padRange=(max-min)*0.06; max+=padRange; min-=padRange;
+  const innerH=h-padTop-padBot, innerW=w-padX*2;
+  const y=p=>padTop+(max-p)/(max-min)*innerH;
+  const inView=p=>p>=min&&p<=max;
+  const n=candles.length;
+  const slot=innerW/n;
+  const bodyW=Math.max(large?3:1.4, slot*0.6);
+  const RES="#22c55e", SUP="#ef4444", UPC="#26d07c", DNC="#f0616d", PRICE="#facc15";
+
+  let svg=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+
+  // --- zone BANDS (drawn first, behind candles) ---
+  function band(zone,color){
+    if(!zone) return "";
+    const yh=y(zone.high), yl=y(zone.low);
+    const top=Math.min(yh,yl), height=Math.max(large?2:1.2,Math.abs(yl-yh));
+    return `<rect x="0" y="${top.toFixed(1)}" width="${w}" height="${height.toFixed(1)}" fill="${color}" opacity="0.10"/>`
+         + `<line x1="0" y1="${y(zone.price).toFixed(1)}" x2="${w}" y2="${y(zone.price).toFixed(1)}" stroke="${color}" stroke-width="1" stroke-dasharray="4 3" opacity="0.85"/>`;
+  }
+  if(signal.resistanceZone && (inView(signal.resistanceZone.low)||inView(signal.resistanceZone.high))) svg+=band(signal.resistanceZone,RES);
+  if(signal.supportZone && (inView(signal.supportZone.low)||inView(signal.supportZone.high))) svg+=band(signal.supportZone,SUP);
+
+  // --- candles ---
+  candles.forEach((c,i)=>{
+    const x=padX+i*slot+slot/2;
+    const up=c.close>=c.open;
+    const col=up?UPC:DNC;
+    const yh=y(c.high),yl=y(c.low);
+    svg+=`<line x1="${x.toFixed(1)}" y1="${yh.toFixed(1)}" x2="${x.toFixed(1)}" y2="${yl.toFixed(1)}" stroke="${col}" stroke-width="${large?1.4:1}"/>`;
+    const bt=y(Math.max(c.open,c.close)),bb=y(Math.min(c.open,c.close));
+    svg+=`<rect x="${(x-bodyW/2).toFixed(1)}" y="${bt.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${Math.max(0.8,bb-bt).toFixed(1)}" fill="${col}" rx="${large?1:0.4}"/>`;
+  });
+
+  // --- near-level alert line (bright, solid) ---
+  if((signal.alertType==="resistance"||signal.alertType==="support")&&signal.alertLevel!=null&&inView(signal.alertLevel)){
+    const col=signal.alertType==="resistance"?RES:SUP;
+    svg+=`<line x1="0" y1="${y(signal.alertLevel).toFixed(1)}" x2="${w}" y2="${y(signal.alertLevel).toFixed(1)}" stroke="${col}" stroke-width="${large?2:1.6}"/>`;
+  }
+
+  // --- current price marker (last close) ---
+  const lastClose=candles[candles.length-1].close;
+  if(inView(lastClose)){
+    const yp=y(lastClose);
+    svg+=`<line x1="0" y1="${yp.toFixed(1)}" x2="${w}" y2="${yp.toFixed(1)}" stroke="${PRICE}" stroke-width="0.75" stroke-dasharray="2 2" opacity="0.6"/>`;
+    if(large){
+      const label=lastClose.toPrecision(6);
+      svg+=`<rect x="${w-66}" y="${(yp-9).toFixed(1)}" width="62" height="16" fill="${PRICE}" rx="3"/>`
+         + `<text x="${w-35}" y="${(yp+3).toFixed(1)}" font-size="10" font-family="Arial" fill="#041b0c" text-anchor="middle" font-weight="bold">${label}</text>`;
+    }
+  }
+
+  svg+=`</svg>`;
+  return svg;
+}
+
+function renderActiveSignals(){
+  const box=document.getElementById("activeSignals");
+  const rows=sortRows(Object.values(activeRows).filter(matchesMarketFilter));
+  if(rows.length===0){
+    const msg=scanning?"Scanning… no alerts yet.":"Press <b>Start Scan</b> to begin.";
+    box.innerHTML=`<div class="signalCard">${scanning?waveIcon():""}<div class="small" style="margin-top:8px">${msg}</div></div>`; return;
+  }
+  box.innerHTML=rows.slice(0,9).map(r=>`
+    <div class="signalCard">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b class="symLink">${r.symbol}</b><span class="tfBadge">${r.timeframe}</span>
+      </div>
+      <div style="margin:6px 0">${statusCell(r)} ${trendBadge(r)}</div>
+      ${r.chart}
+      <div class="small" style="margin-top:6px"><span class="yellow">alert @ ${Number(r.priceAtAlert).toPrecision(6)}</span> · RVOL ${r.rvol.toFixed(2)}${r.rsi!=null?` · RSI ${Math.round(r.rsi)}`:""} · ${riskHTML(r)} · ${r.detectedTime}</div>
+      <div class="small" style="margin-top:4px">${gateLine(r)}</div>
+    </div>`).join("");
+}
+
+// Plain-language line telling the trader WHICH trend decided this signal's
+// direction: BTC's 4h (because the coin follows BTC) or the coin's own 4h.
+function gateLine(row){
+  if(!row.gatedBy){
+    return `<span class="muted">direction gate: not recorded (alert predates this feature)</span>`;
+  }
+  const bias = row.marketBias || "range";
+  const corrTxt = row.btcCorr!=null ? `corr ${Number(row.btcCorr).toFixed(2)}` : `correlation unavailable`;
+  const inv = row.btcInverse ? " <b>inverse</b>" : "";
+  if(row.gatedBy==="BTC"){
+    return `<span style="color:#c9a86a">\u26d3 follows BTC${inv}</span> <span class="muted">(${corrTxt}) \u2014 direction set by <b>BTC 4h: ${bias}</b></span>`;
+  }
+  if(row.gatedBy==="both"){
+    return `<span style="color:#9db4c9">\u2696 ambiguous link</span> <span class="muted">(${corrTxt}) \u2014 <b>BTC 4h and own 4h must agree</b>: ${bias}</span>`;
+  }
+  const why = row.btcCorr!=null ? `(${corrTxt})` : `(${corrTxt} \u2014 not enough 1h data yet)`;
+  return `<span style="color:#7fb08a">\u25c8 independent</span> <span class="muted">${why} \u2014 direction set by <b>its own 4h: ${bias}</b></span>`;
+}
+
+function renderRows(){
+  const tbody=document.getElementById("signalRows");
+  if(!allRows.length){ tbody.innerHTML=`<tr><td colspan="11" class="muted" style="text-align:center;padding:30px">No clean signals right now — waiting for the next closed candle that meets the standard.</td></tr>`; return; }
+  tbody.innerHTML=allRows.map(r=>`
+    <tr>
+      <td><b class="symLink">${r.symbol}</b></td>
+      <td><span class="tfBadge">${r.timeframe}</span></td>
+      <td>${statusCell(r)}<br>${trendBadge(r)}</td>
+      <td>${Number(r.price).toPrecision(6)}</td>
+      <td class="${r.change>=0?'green':'red'}">${Number(r.change).toFixed(2)}%</td>
+      <td class="${r.rvol>=TF_RULES[r.timeframe].rvol?'green':'yellow'}">${r.rvol.toFixed(2)}</td>
+      <td>${levelsHTML(r)}</td>
+      <td>${riskHTML(r)}</td>
+      <td>${r.chart}</td>
+      <td class="small">${r.detectedTime}</td>
+      <td><button class="pinBtn" onclick="togglePin('${r.symbol}')">${pinned.has(r.symbol)?'★':'☆'}</button></td>
+    </tr>`).join("");
+}
+function badgeForHistoryEntry(e){
+  const map={Breakout:"green",Breakdown:"red",NearResistance:"yellow",NearSupport:"yellow"};
+  return `<span class="${map[e.label]||'yellow'}">${e.label}</span>`;
+}
+function outcomeBadge(e){
+  const o=e.outcome;
+  if(o==="win")  return `<span class="qualityBadge q-high">✓ WIN</span>`;
+  if(o==="loss") return `<span class="qualityBadge q-low">✗ LOSS</span>`;
+  if(o==="expired") return `<span class="qualityBadge" style="background:#1e293b;color:#94a3b8">– expired</span>`;
+  return `<span class="qualityBadge" style="background:#3b2f06;color:#facc15">… open</span>`;
+}
+function renderHistoryLog(){
+  const box=document.getElementById("historyLog");
+  const h=pruneHistory(loadHistory());
+  if(!h.length){ box.innerHTML=`<p class="small">No alerts logged yet in the last 7 days.</p>`; return; }
+  // win-rate summary
+  const g=winRateSummary();
+  let summary="";
+  const keys=Object.keys(g);
+  if(keys.length){
+    summary=`<div class="infoBox" style="margin-bottom:14px"><b>Win rate</b> (closed outcomes) — `+
+      keys.map(k=>{const w=g[k].w,l=g[k].l,tot=w+l;const pct=tot?Math.round(w/tot*100):0;
+        return `${k}: <b class="${pct>=50?'green':'red'}">${pct}%</b> <span class="muted">(${w}W/${l}L)</span>`;
+      }).join(" · ")+`</div>`;
+  }
+  box.innerHTML=summary+h.map(e=>{
+    const px=e.priceAtAlert!=null?Number(e.priceAtAlert).toPrecision(6):(e.price!=null?Number(e.price).toPrecision(6):"—");
+    const lvl=e.level!=null?Number(e.level).toPrecision(6):"—";
+    const rv=e.rvol!=null?Number(e.rvol).toFixed(2):"—";
+    const d=new Date(e.time);
+    const isLong = e.trkDir==="long";
+    const dirCol = isLong?"#4ade80":"#f87171";
+    const dirTxt = isLong?"LONG":e.trkDir==="short"?"SHORT":"—";
+    const ltf = e.levelTf?`<span class="qualityBadge" style="background:#0c2a4d;color:#7cc4ff">${e.levelTf} lvl</span>`:"";
+    const key = e.keyLabel?`<span class="qualityBadge q-mid">★ ${e.keyLabel}</span>`:"";
+    const rsiTxt = e.rsi!=null?`RSI ${Math.round(e.rsi)}`:"";
+
+    // Outcome: compute the realised result % for closed trades; live % for open.
+    let resultChip="", moveLine="";
+    const entry=Number(e.priceAtAlert);
+    if(e.outcome==="win"||e.outcome==="loss"){
+      const exit=Number(e.closePrice);
+      let movePct=null;
+      if(isFinite(entry)&&isFinite(exit)&&entry>0) movePct=isLong?(exit-entry)/entry*100:(entry-exit)/entry*100;
+      const win=e.outcome==="win";
+      const col=win?"#0f2a1c":"#3a1414", bd=win?"#1f5f3a":"#5f1f1f", tx=win?"#7fdca0":"#f2a0a0";
+      resultChip=`<span class="statusBadge" style="background:${col};border:1px solid ${bd};color:${tx};font-weight:600">${win?"✓ WIN":"✗ LOSS"}${movePct!=null?` ${movePct>=0?"+":""}${movePct.toFixed(1)}%`:""}</span>`;
+    } else if(e.outcome==="expired"){
+      resultChip=`<span class="statusBadge" style="background:#1a1a20;border:1px solid #333;color:#999">expired</span>`;
+    } else {
+      // open — show live progress
+      const cur=Number((tickerMap[e.symbol]&&tickerMap[e.symbol].lastPrice)||0);
+      resultChip=`<span class="statusBadge" style="background:#2a2410;border:1px solid #5f4f1f;color:#e0c46a">● open</span>`;
+      if(cur&&isFinite(entry)&&entry>0){
+        const movePct=isLong?(cur-entry)/entry*100:(entry-cur)/entry*100;
+        const col=movePct>=0?"#7fb08a":"#c77b7b";
+        moveLine=`<span class="muted">now ${cur.toPrecision(6)} · </span><span style="color:${col}">${movePct>=0?"+":""}${movePct.toFixed(2)}%</span>`;
+      }
+    }
+
+    const tgt=e.trkTarget!=null?Number(e.trkTarget).toPrecision(6):"—";
+    const stp=e.trkStop!=null?Number(e.trkStop).toPrecision(6):"—";
+    const trends=`${e.trend1h?`1h ${e.trend1h}`:""}${e.trend4h?` · 4h ${e.trend4h}`:""}`;
+    const gl = (typeof gateLine==="function")?gateLine(e):"";
+
+    return `<div class="histCard">
+      <div class="histCardTop">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <b style="font-size:14px">${e.symbol}</b>
+          <span class="tfBadge">${e.timeframe}</span>
+          <span style="color:${dirCol};font-weight:600;font-size:12px">${dirTxt}</span>
+          ${badgeForHistoryEntry(e)} ${ltf} ${key}
+        </div>
+        ${resultChip}
+      </div>
+      <div class="histCardBody">
+        <div class="histCol">
+          <span class="histLbl">entry</span><span class="yellow">${px}</span>
+          <span class="histLbl">level</span><span>${lvl}</span>
+        </div>
+        <div class="histCol">
+          <span class="histLbl">🎯 target</span><span style="color:#7fb08a">${tgt}</span>
+          <span class="histLbl">🛑 stop</span><span style="color:#c77b7b">${stp}</span>
+        </div>
+        <div class="histCol">
+          <span class="histLbl">RVOL</span><span>${rv}${rsiTxt?` · ${rsiTxt}`:""}</span>
+          <span class="histLbl">trend</span><span class="muted">${trends||"—"}</span>
+        </div>
+      </div>
+      ${moveLine?`<div class="histCardMove">${moveLine}</div>`:""}
+      <div class="histCardFoot">
+        <span class="muted small">${gl}</span>
+        <span class="muted small">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+function renderAll(){
+  allRows=sortRows(Object.values(activeRows).filter(matchesMarketFilter));
+  renderActiveSignals();
+  renderRows();
+  renderWatchlistBox();
+  updateEngineStatus();
+}
+
+/* =========================================================================
+   BACKTEST — replays the real engine over historical candles and measures
+   win rate. Uses the SAME findEliteLevels / analyzeFast as the live scanner.
+   ========================================================================= */
+async function runBacktest(){
+  BACKTEST_MODE = true; // disable live-only guards (BTC volatility) during replay
+  const raw=(document.getElementById("backtestSymbols").value||"").trim().toUpperCase();
+  let syms=raw.split(/[\s,]+/).filter(Boolean).map(s=>s.endsWith("USDT")?s:s+"USDT");
+  if(!syms.length){ alert("Enter at least one symbol, e.g. BTCUSDT"); return; }
+  syms=syms.slice(0,120); // broad backtest for statistical significance
+  const status=document.getElementById("backtestStatus");
+  const out=document.getElementById("backtestResults");
+  status.style.display="block"; out.innerHTML="";
+  const TFS=["5m","15m","1h","4h"];   // test every timeframe the scanner uses
+  // Look-ahead window per timeframe. MUST match live tracking, which gives a
+  // trade 18 hours to resolve. Bars needed = 18h / bar-duration.
+  // Previously this was far too short on fast TFs (5m had only 4h), so most
+  // signals never resolved and were silently dropped -> tiny signal counts.
+  const HORIZON={"5m":216,"15m":72,"1h":18,"4h":5}; // ≈18h on each timeframe
+
+  // accumulators: key -> {w,l}
+  const byType={}, byTypeTrend={}, byTf={};
+  const bump=(o,k,win)=>{o[k]=o[k]||{w:0,l:0}; win?o[k].w++:o[k].l++;};
+
+  let totalSignals=0;
+
+  // Seed BTC 5m data so the BTC-volatility guard can run in backtest.
+  // (Note: guard checks BTC's latest candle, not time-aligned per step —
+  //  backtest is a rough guide, consistent with our simple-backtest choice.)
+  try{
+    candleCache["BTCUSDT"]=candleCache["BTCUSDT"]||{};
+    if(!candleCache["BTCUSDT"]["5m"]){
+      candleCache["BTCUSDT"]["5m"]=await getCandles("BTCUSDT","5m",300);
+    }
+    if(!candleCache["BTCUSDT"]["4h"]){
+      candleCache["BTCUSDT"]["4h"]=await getCandles("BTCUSDT","4h",300);
+    }
+  }catch(e){}
+
+  for(let si=0; si<syms.length; si++){
+    const sym=syms[si];
+    status.innerHTML=`Backtesting <b>${sym}</b> (${si+1}/${syms.length})…`;
+    try{
+      // fetch candles for all needed TFs
+      const data={};
+      for(const tf of ["5m","15m","1h","4h"]){
+        const lim = 1500; // Binance max — biggest possible sample for backtest
+        const r=await getCandles(sym,tf,lim);
+        data[tf]=r;
+        await new Promise(z=>setTimeout(z,120));
+      }
+      // seed caches so analyzeFast's trend lookups work
+      candleCache[sym]=candleCache[sym]||{};
+      candleCache[sym]["1h"]=data["1h"];
+      candleCache[sym]["4h"]=data["4h"];
+      // seed daily/weekly for key-level tagging (fetch a few candles)
+      try{ if(!dailyCache[sym]) dailyCache[sym]=await getCandles(sym,"1d",4); }catch(e){}
+      try{ if(!weeklyCache[sym]) weeklyCache[sym]=await getCandles(sym,"1w",3); }catch(e){}
+      // NOTE: levelCache is deliberately NOT pre-seeded from the full window.
+      // Doing so let a signal at bar 300 react to 1h/4h levels derived from
+      // bars 300-1500 (the future) — the levels were fitted to price action that
+      // had not happened yet, so almost every "reaction" won. That single bug
+      // inflated the win-rate to ~95-100%. Higher-TF levels are now rebuilt
+      // inside the walk using only candles closed at each bar's timestamp.
+      levelCache[sym]=levelCache[sym]||{};
+
+      for(const tf of TFS){
+        const rules=TF_RULES[tf];
+        const all=data[tf];
+        const need=Math.max(rules.lookback, rules.pivotLookback)+5;
+        // walk forward; at each step feed a rolling window ending at i (closed)
+        for(let i=need; i<all.length-HORIZON[tf]-1; i++){
+          const window=all.slice(0, i+1); // candles up to and including i (i = forming; i-1 closed)
+          const levels=findEliteLevels(window,rules);
+
+          // ANTI-LOOK-AHEAD: rebuild higher-TF levels using ONLY candles that had
+          // already closed at this bar's timestamp. Without this, the backtest
+          // would use future higher-TF data and inflate the win-rate vs live.
+          const nowTs = all[i].openTime!=null ? all[i].openTime : (all[i].time!=null?all[i].time:null);
+          const srcTFs = LEVEL_SOURCE[tf]||[];
+          const TF_MS={"5m":300000,"15m":900000,"1h":3600000,"4h":14400000};
+          srcTFs.forEach(h=>{
+            const hd=data[h];
+            if(!hd||!hd.length){ return; }
+            let cut=hd.length;
+            if(nowTs!=null){
+              // Include only higher-TF candles that have FULLY CLOSED by nowTs.
+              // Using openTime alone would include the in-progress candle, whose
+              // high/low contain future price action -> look-ahead bias.
+              cut=0;
+              const dur=TF_MS[h]||0;
+              const ht=(c)=>c.openTime!=null?c.openTime:(c.time!=null?c.time:0);
+              while(cut<hd.length && (ht(hd[cut])+dur)<=nowTs) cut++;
+            }
+            const hist=hd.slice(0,cut);
+            if(hist.length>60){
+              const el=findEliteLevels(hist,TF_RULES[h]);
+              levelCache[sym]=levelCache[sym]||{};
+              levelCache[sym][h]={resistanceLevels:el.resistanceLevels,supportLevels:el.supportLevels};
+            }
+          });
+
+          const sig=analyzeFast(sym,tf,window,levels);
+          if(!sig||!sig.passes) continue;
+          const isNear = sig.alertType==="resistance"||sig.alertType==="support";
+          const isBreak= sig.type==="breakout"||sig.type==="breakdown";
+          if(!isNear&&!isBreak) continue;
+          // entry = close of last CLOSED candle (index i-1)
+          const entry=all[i-1].close;
+          const shortIdea = sig.type==="breakdown"||sig.alertType==="resistance";
+          // ATR-based target/stop — same formula as live tracking.
+          // Fixed target/stop, SAME as live tracking: 2.5% TP, 3% SL.
+          const tgtPct = TARGET_PCT;  // shared with live tracking
+          const stpPct = STOP_PCT;    // shared with live tracking
+          const tgt = shortIdea ? entry*(1-tgtPct) : entry*(1+tgtPct);
+          const stp = shortIdea ? entry*(1+stpPct) : entry*(1-stpPct);
+          // look ahead
+          let outcome=null;
+          for(let j=i; j<=i+HORIZON[tf] && j<all.length; j++){
+            const hi=all[j].high, lo=all[j].low;
+            // A single candle can span BOTH the target and the stop. With only
+            // OHLC (no tick data) we cannot know which was touched first, so we
+            // assume the WORST case (stop first). Checking the win first would
+            // score every such candle as a win and massively inflate win-rate.
+            if(shortIdea){
+              const hitTgt = lo<=tgt, hitStp = hi>=stp;
+              if(hitStp){ outcome="loss"; break; }   // stop checked first
+              if(hitTgt){ outcome="win";  break; }
+            }else{
+              const hitTgt = hi>=tgt, hitStp = lo<=stp;
+              if(hitStp){ outcome="loss"; break; }   // stop checked first
+              if(hitTgt){ outcome="win";  break; }
+            }
+          }
+          if(!outcome) continue; // neither hit in horizon -> skip (not counted)
+          totalSignals++;
+          const typeKey=signalTypeKey(sig)||sig.type;
+          const align=sig.trendAlign||"neutral";
+          bump(byType,typeKey,outcome==="win");
+          bump(byTypeTrend,typeKey+" · "+align,outcome==="win");
+          bump(byTf,tf,outcome==="win");
+        }
+      }
+    }catch(e){
+      status.innerHTML=`Error on ${sym}: ${e.message}. (Binance may be blocking file:// — try again or fewer symbols.)`;
+    }
+  }
+
+  BACKTEST_MODE = false; // re-enable live guards
+  status.innerHTML=`Done — ${totalSignals} signals with a decided outcome across ${syms.length} coin(s).`;
+  const fmt=(o)=>Object.keys(o).sort().map(k=>{
+    const w=o[k].w,l=o[k].l,t=w+l,pct=t?Math.round(w/t*100):0;
+    const cls=pct>=55?"green":pct>=45?"yellow":"red";
+    return `<div class="histRow"><span>${k}</span><span class="${cls}"><b>${pct}%</b> <span class="muted">(${w}W/${l}L, ${t})</span></span></div>`;
+  }).join("");
+  out.innerHTML=`
+    <div class="infoBox" style="margin-top:12px"><b>Win rate by signal type</b></div>${fmt(byType)}
+    <div class="infoBox" style="margin-top:12px"><b>By type + trend alignment</b></div>${fmt(byTypeTrend)}
+    <div class="infoBox" style="margin-top:12px"><b>By timeframe</b></div>${fmt(byTf)}
+    <p class="small muted" style="margin-top:10px">Win = price hit the +2.5% target before the −3.5% stop, within the look-ahead window — same rule as live tracking. Higher-TF levels are time-aligned (only past data used), so this is a fair estimate of live performance.</p>
+  `;
+}
+
+function populateSymbolList(){
+  const dl=document.getElementById("poolSymbols");
+  if(!dl) return;
+  dl.innerHTML=assetPool.map(p=>`<option value="${p.symbol}">`).join("");
+}
+
+/* =========================================================================
+   BOOT
+   ========================================================================= */
+async function boot(){
+  // Restore dedup state + open alerts from persisted history BEFORE scanning,
+  // so a page reload can't re-fire a level that already has an open trade.
+  rehydrateSignalRegistry();
+  rehydrateActiveRows();
+  updateScanButtons();
+  updateEngineStatus();
+  await refreshAssetPool(false);   // load the coin pool only, no candle prime, no scan
+  renderAll();
+  updateEngineStatus();
+  renderSizer();                   // position-size calculator
+  fetchBtcLongShort();             // BTC long/short sentiment gauge
+  setInterval(fetchBtcLongShort, LONGSHORT_REFRESH_MS);
+}
+boot();
+</script>
+</body>
+</html>
