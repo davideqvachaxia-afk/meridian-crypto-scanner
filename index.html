@@ -162,6 +162,25 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
   </div>
 
   <div class="content">
+    <section id="engineDashboard" class="engineDashboard" aria-label="Scanner status">
+      <article class="engineCard engineState">
+        <div class="engineKicker">MERIDIAN CLOUD ENGINE</div>
+        <h2>Always on.<span class="statusDot" aria-label="Online"></span></h2>
+        <p>The scanner runs on the server around the clock. New alerts appear automatically.</p>
+        <div class="engineFacts"><span><b>Engine status</b><strong>24 / 7 Active</strong></span><span><b>Min 24h volume</b><strong>$350,000</strong></span></div>
+      </article>
+      <article class="engineCard">
+        <div class="engineKicker">◉ Cadence &amp; rules</div>
+        <p>Each timeframe scans on its own cadence. Every signal is evaluated on the last <b>closed candle</b> — no repaint.</p>
+        <div class="pinnedLine">⌖ <b>Pinned assets</b><span>None pinned.</span></div>
+      </article>
+      <article class="engineCard engineControls">
+        <div class="engineKicker">⚙ Scanner controls</div>
+        <div class="engineReadout"><span>Volume filter (USDT)</span><b>$350,000</b></div>
+        <p class="soundStatus">⌁ Alert sound is always on</p>
+        <button type="button" onclick="forceRefreshPool()">↻ Refresh market pool</button>
+      </article>
+    </section>
     <section id="marketsView">
       <div class="pageTitle">
         <div><div class="scannerLabel">Futures universe</div><h2>Markets</h2><p>The 400 USDT perpetual markets Meridian monitors continuously.</p></div>
@@ -171,7 +190,7 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
         <table class="marketTable"><thead><tr><th>#</th><th>Asset</th><th>Price</th><th>24h change</th><th>24h volume</th><th>24h chart</th></tr></thead><tbody id="marketsRows"></tbody></table>
       </div>
     </section>
-    <div class="tabs">
+    <div class="tabs scannerTabs">
       <div class="tab active" id="tab-live" onclick="setView('live')">Alerts</div>
       <div class="tab" id="tab-history" onclick="setView('history')">History (7d)</div>
       <div class="tab" id="tab-rejects" onclick="setView('rejects')">Blocked Signals</div>
@@ -220,6 +239,14 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
         </thead>
         <tbody id="signalRows"></tbody>
       </table>
+      <section class="howItWorks" aria-label="How Meridian works">
+        <div class="howHeader"><h3>How it works</h3><p>Continuous market intelligence, without keeping the browser open.</p></div>
+        <div class="howGrid">
+          <article><span>1</span><h4>Scan</h4><p>Meridian monitors the full universe of 400 USDT perpetual markets.</p></article>
+          <article><span>2</span><h4>Confirm</h4><p>Only closed-candle reactions that meet the scanner's quality rules surface.</p></article>
+          <article><span>3</span><h4>Inspect</h4><p>Open any market's chart inside Meridian and study the setup in context.</p></article>
+        </div>
+      </section>
     </div>
 
     <div id="historyView" style="display:none">
@@ -254,6 +281,26 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
 
 <style>
   .authNav,.accountPill{position:fixed;top:18px;right:26px;z-index:50;display:flex;align-items:center;gap:9px;font-size:12px}.authNav a{padding:8px 13px;border:1px solid #37332c;color:#ece9e3;text-decoration:none;border-radius:8px}.authNav a:last-child{background:#c9a86a;color:#1a1305;border-color:#c9a86a;font-weight:700}.accountPill{display:none;padding:7px 10px;background:#141416;border:1px solid #37332c;border-radius:999px}.accountPill img{width:24px;height:24px;border-radius:50%}.accountPill button{padding:4px 7px;background:transparent;color:#c9a86a;border:0}.authModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(7,7,9,.78);backdrop-filter:blur(7px)}.authModal.open{display:flex}.authCard{width:min(410px,100%);background:#141416;border:1px solid #37332c;border-radius:16px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}.authCard h2{font-size:30px;margin:0 0 8px}.authClose{position:absolute;right:15px;top:12px;background:transparent;color:#aaa59b;padding:6px 9px}.authCard input{margin-top:9px}.authCard label{margin-top:13px}.authSubmit,.googleButton{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:17px;padding:13px 18px;border-radius:9px;background:#c9a86a;color:#1a1305;font-weight:700;text-decoration:none}.googleButton{margin-top:12px;background:#f5f2ed;color:#161616}.googleG{font-family:Arial;font-size:20px;color:#4285f4}.authSwitch{margin:15px 0 0;color:#aaa59b;font-size:13px}.authSwitch button{padding:0;background:transparent;color:#c9a86a}.authError{color:#e59090;font-size:13px;line-height:1.4;margin-top:12px;min-height:18px}
+</style>
+<style>
+/* Scanner console skin — preserves the existing scanner IDs and behaviour. */
+:root{--cyan:#11e6df;--cyan-soft:rgba(17,230,223,.15);--console:#0b1012;--console-panel:#121a1c;--console-line:#294044;--console-text:#eaf4f3;--console-muted:#91a6a8;--console-green:#20e690}
+body{background:radial-gradient(circle at 92% 0,rgba(17,230,223,.08),transparent 28rem),#0b1012;color:var(--console-text);font-family:"DM Sans",system-ui,sans-serif}
+header{min-height:58px;padding:0 22px;display:flex;align-items:center;background:linear-gradient(#182225,#0b1012);border-bottom:1px solid #213638;overflow:visible}
+header::after{display:none}header h1{font-family:"DM Sans",system-ui,sans-serif;font-size:22px!important;font-weight:800;letter-spacing:-1.1px;color:var(--cyan)}header h1::after{display:none}
+.appNav{position:static;display:flex;gap:4px;margin-left:24px}.appNav button{padding:8px 11px;border:0;border-radius:3px;background:transparent;color:#b8c6c7;font-size:12px;font-weight:700}.appNav button.active{background:rgba(17,230,223,.12);color:var(--cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
+.authNav,.accountPill{top:10px;right:20px;background:transparent!important;border:0!important;box-shadow:none!important}.authNav a{border-color:#385052;color:#d5e3e2;background:#162124}.authNav a:last-child{background:var(--cyan);border-color:var(--cyan);color:#062123}.accountPill{background:#162124!important;border:1px solid #385052!important}.accountPill button{color:var(--cyan)!important}
+.container{max-width:1500px;padding:22px 18px 48px}.content{padding:0;background:transparent!important;border:0!important;box-shadow:none!important}.sidebar{display:none!important}
+.engineDashboard{display:grid;grid-template-columns:1.15fr .92fr .78fr;border:1px solid var(--console-line);border-left:3px solid var(--cyan);border-radius:5px;background:#10181a;margin-bottom:24px;box-shadow:0 0 0 2px rgba(17,230,223,.04),0 13px 28px rgba(0,0,0,.2)}
+.engineCard{min-height:166px;padding:18px 20px;border-right:1px solid var(--console-line);box-sizing:border-box}.engineCard:last-child{border:0}.engineKicker{font:700 10px/1.1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.09em;color:var(--cyan);text-transform:uppercase}.engineCard h2{margin:7px 0 10px;font-size:25px;letter-spacing:-1px}.engineCard p{margin:0;color:#b4c3c4;font-size:12px;line-height:1.52}.engineCard p b{color:#edfafa}.statusDot{display:inline-block;width:8px;height:8px;margin-left:7px;border-radius:50%;background:var(--console-green);box-shadow:0 0 13px rgba(32,230,144,.8)}.engineFacts{display:flex;gap:27px;margin-top:16px}.engineFacts span{display:flex;flex-direction:column;gap:4px;font-size:10px;color:#8da3a5}.engineFacts b{font:700 9px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#7e999a}.engineFacts strong{font-size:12px;color:var(--console-green)}.engineFacts span+span strong{color:#d9e6e5}.pinnedLine{margin-top:15px;padding:10px 12px;border:1px solid #31494b;background:#162124;color:var(--cyan);font-size:12px}.pinnedLine b{color:#dbe9e8;margin-left:5px}.pinnedLine span{float:right;color:#8aa0a1;font-size:11px}.engineReadout{margin-top:12px;padding-bottom:8px;border-bottom:1px solid #31494b;display:flex;flex-direction:column;gap:5px;font-size:10px;color:#8ca3a4}.engineReadout b{font:700 14px ui-monospace,SFMono-Regular,Consolas,monospace;color:#e9f7f6}.soundStatus{margin-top:10px!important;color:#c9d9d8!important}.engineControls button{width:100%;margin-top:10px;padding:8px;border:1px solid #385355;background:#172426;color:#d7e9e8;border-radius:2px;font-weight:700;cursor:pointer}.engineControls button:hover{border-color:var(--cyan);color:var(--cyan)}
+#marketsView,.tabs,#liveView,#historyView,#view-edge,#view-rejects{background:#101719;border:1px solid #293c3f;border-radius:5px;padding:18px}.pageTitle{margin:0 0 15px}.pageTitle h2,.scannerHero h2{font-family:"DM Sans",system-ui,sans-serif;color:#f3fbfa}.pageTitle h2{font-size:30px}.pageTitle p{color:#95a9aa}.scannerLabel{font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.1em;color:var(--cyan);text-transform:uppercase}
+.marketTableWrap{border-color:#2a4143;background:#0f1517;border-radius:3px}.marketTable th{padding:11px 14px;background:#152123;color:#91a8a9;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}.marketTable td{padding:11px 14px;border-color:#1f3032;color:#dce8e7}.marketTable tr:hover td{background:rgba(17,230,223,.055)}.marketSymbol,.mono{color:#f2fbfa}.marketTable .green{color:var(--console-green)}.marketTable .red{color:#ff6683}
+  .scannerTabs{display:flex!important;padding:0!important;gap:7px;margin:0 0 12px;background:transparent!important;border:0!important}.tab{padding:9px 13px!important;border:1px solid #314a4c!important;border-radius:5px!important;background:#172124!important;color:#b7c6c7!important;font-size:12px!important}.tab.active{background:rgba(17,230,223,.12)!important;border-color:#4d8785!important;color:var(--cyan)!important}#marketTabs{display:none!important}
+.scannerHero{min-height:0;margin:0 0 14px;padding:18px 20px;background:linear-gradient(105deg,#142124,#101719);border:1px solid #304a4c;border-radius:5px}.scannerHero h2{font-size:32px;margin:4px 0}.scannerHero p{max-width:650px;color:#a8babb;font-size:13px}.scannerOrb{width:100px;height:100px;flex-basis:100px}.scannerCore{inset:31px;background:radial-gradient(circle at 35% 30%,#bffff5,#19d9c7 30%,#0b5c5b 56%,#0c181a 73%);box-shadow:0 0 30px rgba(17,230,223,.45),inset -9px -11px 18px rgba(0,0,0,.5)}.scannerRing{border-color:rgba(17,230,223,.76)}.scannerRing.r2{border-color:rgba(32,230,144,.6)}.scannerRing.r3{border-color:rgba(17,230,223,.3)}.scannerRing::after{background:var(--cyan);box-shadow:0 0 13px var(--cyan)}.scannerSweep{background:conic-gradient(from 0deg,transparent 0deg,transparent 280deg,rgba(17,230,223,.46) 328deg,transparent 360deg)}
+.activeBox{margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}.activeBox h3{padding:0 0 11px;margin:0!important;font-size:16px;color:#e8f5f4}.activeGrid{gap:0;display:block}.signalCard{margin:0!important;border-radius:0!important;border-color:#283f41!important;background:#122022!important}.signalCard:hover{transform:none;border-color:#3a7170!important}.marketOverview{margin-top:18px}.marketOverviewHead h3{font-family:"DM Sans",system-ui,sans-serif;color:#e8f4f3}.marketCard{background:#142023;border-color:#2a4042;border-radius:5px}.marketCard:hover{border-color:var(--cyan)}#signalTable{margin-top:12px;background:#0f1517;border:1px solid #2a4143;border-radius:3px;overflow:hidden}#signalTable th{background:#152123;color:#8ca5a5;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}#signalTable td{border-color:#1e3032;color:#d8e6e5}.tfBadge{background:#183033;border-color:#31585a;color:var(--cyan)}
+.howItWorks{margin-top:34px}.howHeader{text-align:center}.howHeader h3{font-size:25px;margin:0;color:#f0fbfa}.howHeader p{margin:6px 0 18px;color:#91a6a7;font-size:12px}.howGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.howGrid article{min-height:135px;padding:19px;border:1px solid #2c4547;background:linear-gradient(145deg,#142023,#101719);border-radius:5px}.howGrid span{display:grid;width:29px;height:29px;place-items:center;border:1px solid var(--cyan);border-radius:6px;color:var(--cyan);font-weight:800;box-shadow:0 0 15px rgba(17,230,223,.12)}.howGrid h4{margin:13px 0 7px;font-size:16px;color:#edf8f7}.howGrid p{margin:0;font-size:12px;line-height:1.55;color:#a4b6b6}
+.chartModal{background:rgba(1,8,10,.72)}.chartModalCard{background:#101719;border-color:#2a4143}.chartModalHead{background:#152123;border-color:#2a4143;color:#dceeed}.chartModalClose{background:#1c3032;color:var(--cyan);border-color:#365759}
+@media(max-width:900px){header{min-height:92px;align-items:flex-start;padding-top:17px}.appNav{position:absolute;left:17px;top:50px;margin:0}.authNav,.accountPill{top:15px;right:12px}.container{padding:16px 10px}.engineDashboard{grid-template-columns:1fr}.engineCard{border-right:0;border-bottom:1px solid var(--console-line)}.engineCard:last-child{border-bottom:0}.marketOverviewGrid,.howGrid{grid-template-columns:1fr}.scannerOrb{display:none}}
 </style>
 <div class="authNav" id="authNav"><a href="#login" id="loginOpen">Log in</a><a href="#signup" id="signupOpen">Sign up</a></div>
 <div class="accountPill" id="accountPill"><img id="accountPicture" alt=""><span id="accountName"></span><button id="logoutButton">Log out</button></div>
@@ -2263,6 +2310,10 @@ function setAppPage(page){
   const markets=page==="markets";
   document.getElementById("marketsView").style.display=markets?"":"none";
   document.getElementById("liveView").style.display=markets?"none":"";
+  const engineDashboard=document.getElementById("engineDashboard");
+  if(engineDashboard) engineDashboard.style.display=markets?"none":"grid";
+  const scannerTabs=document.querySelector(".scannerTabs");
+  if(scannerTabs) scannerTabs.style.display=markets?"none":"flex";
   document.getElementById("marketsNav").classList.toggle("active",markets);
   document.getElementById("scannerNav").classList.toggle("active",!markets);
   if(!markets) renderAll(); else renderMarkets();
