@@ -4,14 +4,44 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { ScannerWorker } from "./worker.js";
+import { ScannerStore } from "./scanner-store.js";
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
+const scannerStore = new ScannerStore();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "20kb" }));
 app.get("/", (_req, res) => res.sendFile(path.join(root, "index.html")));
-app.get("/health", (_req, res) => res.json({ ok: true, scanner: worker.status() }));
+app.get("/health", (_req, res) => {
+  const status = scannerStore.status();
+  res.json({ ok: true, scanner: status, healthy: status.lastHeartbeat && Date.now() - Date.parse(status.lastHeartbeat) < 120000 });
+});
+
+app.get("/api/scanner/status", (_req, res) => {
+  const status = scannerStore.status();
+  const online = Boolean(status.lastHeartbeat) && Date.now() - Date.parse(status.lastHeartbeat) < 120000;
+  res.json({
+    running: status.state === "running" && online,
+    workerId: status.workerId,
+    poolSize: status.poolSize,
+    lastHeartbeat: status.lastHeartbeat,
+    lastRun: status.lastRun,
+    rateLimited: status.rateLimited,
+    lastError: status.lastError,
+    state: online ? status.state : "offline"
+  });
+});
+app.get("/api/alerts/active", (_req, res) => res.json({ alerts: scannerStore.active() }));
+app.get("/api/alerts/history", (req, res) => res.json({ alerts: scannerStore.history(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/scanner/rejections", (req, res) => res.json({ rejections: scannerStore.rejections(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/markets/overview", (_req, res) => res.json(scannerStore.market()));
+app.get("/api/scanner/events", (req, res) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
+  const send = () => res.write(`event: scanner\\ndata: ${JSON.stringify({ status: scannerStore.status(), alerts: scannerStore.active() })}\\n\\n`);
+  send();
+  const timer = setInterval(send, 15000);
+  req.on("close", () => clearInterval(timer));
+});
 
 const origin = (process.env.APP_ORIGIN || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, "");
 const authSecret = process.env.AUTH_SECRET || "";
@@ -106,14 +136,6 @@ async function alertTelegram(row) {
 }
 
 const port = Number(process.env.PORT || 3000);
-let worker;
-const server = app.listen(port, "0.0.0.0", async () => {
-  worker = new ScannerWorker(`http://127.0.0.1:${port}/?worker=1`, async row => {
-    try { await alertTelegram(row); } catch (error) { console.error(error.message); }
-  });
-  console.log(`Meridian is listening on ${port}`);
-  await worker.start();
-  setInterval(() => { if (worker.state === "error") void worker.start(); }, 60000);
-});
-async function close() { await worker?.stop(); server.close(() => process.exit(0)); }
+const server = app.listen(port, "0.0.0.0", () => console.log(`Meridian is listening on ${port}`));
+async function close() { server.close(() => process.exit(0)); }
 process.once("SIGINT", close); process.once("SIGTERM", close);
