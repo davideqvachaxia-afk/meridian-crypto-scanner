@@ -3,6 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "scanner": "node scanner-service.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "playwright": "1.61.1"
+  }
+}
+{
+  "name": "meridian-futures-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
   "scripts": { "start": "node server.js" },
   "dependencies": {
     "dotenv": "^16.4.7",
