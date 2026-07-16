@@ -103,8 +103,9 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
 <header>
   <h1>Meridian</h1>
   <nav class="appNav" aria-label="Main navigation">
-    <button id="marketsNav" class="active" onclick="setAppPage('markets')">Markets</button>
-    <button id="scannerNav" onclick="setAppPage('scanner')">Scanner</button>
+    <button id="homeNav" class="active" onclick="setAppPage('home')">Home</button>
+    <button id="marketsNav" onclick="setAppPage('markets')">Markets</button>
+    <button id="scannerNav" onclick="setAppPage('scanner')">Scanner <span id="scannerLockMark">&#128274;</span></button>
   </nav>
 </header>
 
@@ -161,6 +162,15 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
   </div>
 
   <div class="content">
+    <section id="landingView" class="landingView">
+      <div class="landingHero">
+        <div><div class="scannerLabel">MERIDIAN MARKET INTELLIGENCE</div><h2>See the market.<br><span>Trade with context.</span></h2><p>Meridian monitors 400 USDT perpetual markets around the clock and surfaces confirmed price reactions from the server — not from a browser tab.</p><div class="landingActions"><button class="landingPrimary" onclick="document.getElementById('signupOpen').click()">Create free account</button><button class="landingSecondary" onclick="setAppPage('markets')">Explore markets</button></div></div>
+        <div class="landingRadar" aria-hidden="true"><div></div><i></i><b></b></div>
+      </div>
+      <div class="landingStats"><article><b>400</b><span>USDT perpetual markets</span></article><article><b>24 / 7</b><span>Server-side monitoring</span></article><article><b>4</b><span>Closed-candle timeframes</span></article></div>
+      <section class="landingSection"><div><div class="scannerLabel">MEMBERSHIP</div><h3>Scanner access for members</h3><p>Markets stay public. Your account unlocks the real-time Scanner, Alerts, History, Edge and in-page charts.</p></div><button class="landingSecondary" onclick="document.getElementById('loginOpen').click()">Log in to unlock</button></section>
+      <section id="whitepaper" class="whitepaper"><div class="scannerLabel">WHITEPAPER</div><h3>How Meridian works</h3><p>Meridian evaluates Binance USDⓈ-M perpetual markets on closed candles only. Levels are built from confirmed pivots, volume-confirmed touches, shelves and time-aligned higher-timeframe context. A signal appears only after a reaction candle and RSI turning confirmation.</p><details><summary>Read the methodology</summary><p>Every setup is deduplicated, protected by cooldowns and tracked from its alert price. The worker stays online on the VPS and persists active alerts, history and outcomes for every signed-in member.</p></details></section>
+    </section>
     <section id="engineDashboard" class="engineDashboard" aria-label="Scanner status">
       <article class="engineCard engineState">
         <div class="engineKicker">MERIDIAN CLOUD ENGINE</div>
@@ -274,8 +284,10 @@ h1{font-size:34px}.container{grid-template-columns:300px 1fr;gap:22px;padding:24
   </div>
 </div>
 
+<div id="scannerGate" class="scannerGate" aria-live="polite"><div><div class="scannerLabel">MEMBERS ONLY</div><h2>Unlock the Meridian Scanner</h2><p>Markets are public. Sign in or create an account to view live alerts, history, Edge and charts.</p><button class="landingPrimary" onclick="document.getElementById('signupOpen').click()">Create account</button><button class="landingSecondary" onclick="document.getElementById('loginOpen').click()">Log in</button></div></div>
+
 <style>
-  .authNav,.accountPill{position:fixed;top:18px;right:26px;z-index:50;display:flex;align-items:center;gap:9px;font-size:12px}.authNav a{padding:8px 13px;border:1px solid #37332c;color:#ece9e3;text-decoration:none;border-radius:8px}.authNav a:last-child{background:#c9a86a;color:#1a1305;border-color:#c9a86a;font-weight:700}.accountPill{display:none;padding:7px 10px;background:#141416;border:1px solid #37332c;border-radius:999px}.accountPill img{width:24px;height:24px;border-radius:50%}.accountPill button{padding:4px 7px;background:transparent;color:#c9a86a;border:0}.authModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(7,7,9,.78);backdrop-filter:blur(7px)}.authModal.open{display:flex}.authCard{width:min(410px,100%);background:#141416;border:1px solid #37332c;border-radius:16px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}.authCard h2{font-size:30px;margin:0 0 8px}.authClose{position:absolute;right:15px;top:12px;background:transparent;color:#aaa59b;padding:6px 9px}.authCard input{margin-top:9px}.authCard label{margin-top:13px}.authSubmit,.googleButton{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:17px;padding:13px 18px;border-radius:9px;background:#c9a86a;color:#1a1305;font-weight:700;text-decoration:none}.googleButton{margin-top:12px;background:#f5f2ed;color:#161616}.googleG{font-family:Arial;font-size:20px;color:#4285f4}.authSwitch{margin:15px 0 0;color:#aaa59b;font-size:13px}.authSwitch button{padding:0;background:transparent;color:#c9a86a}.authError{color:#e59090;font-size:13px;line-height:1.4;margin-top:12px;min-height:18px}
+.authNav,.accountPill{position:fixed;top:18px;right:26px;z-index:50;display:flex;align-items:center;gap:9px;font-size:12px}.authNav a{padding:8px 13px;border:1px solid #37332c;color:#ece9e3;text-decoration:none;border-radius:8px}.authNav a:last-child{background:#c9a86a;color:#1a1305;border-color:#c9a86a;font-weight:700}.accountPill{display:none;padding:7px 10px;background:#141416;border:1px solid #37332c;border-radius:999px}.accountPill img{width:24px;height:24px;border-radius:50%}.accountPill button{padding:4px 7px;background:transparent;color:#c9a86a;border:0}.authModal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(7,7,9,.78);backdrop-filter:blur(7px)}.authModal.open{display:flex}.authCard{width:min(410px,100%);background:#141416;border:1px solid #37332c;border-radius:16px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.5);position:relative}.authCard h2{font-size:30px;margin:0 0 8px}.authClose{position:absolute;right:15px;top:12px;background:transparent;color:#aaa59b;padding:6px 9px}.authCard input{margin-top:9px}.authCard label{margin-top:13px}.authSubmit,.googleButton{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:17px;padding:13px 18px;border-radius:9px;background:#c9a86a;color:#1a1305;font-weight:700;text-decoration:none}.googleButton{margin-top:12px;background:#f5f2ed;color:#161616}.googleG{font-family:Arial;font-size:20px;color:#4285f4}.authSwitch{margin:15px 0 0;color:#aaa59b;font-size:13px}.authSwitch button{padding:0;background:transparent;color:#c9a86a}.authError{color:#e59090;font-size:13px;line-height:1.4;margin-top:12px;min-height:18px}
 </style>
 <style>
 /* Scanner console skin — preserves the existing scanner IDs and behaviour. */
@@ -295,6 +307,8 @@ header::after{display:none}header h1{font-family:"DM Sans",system-ui,sans-serif;
 .activeBox{margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}.activeBox h3{padding:0 0 11px;margin:0!important;font-size:16px;color:#e8f5f4}.activeGrid{gap:0;display:block}.signalCard{margin:0!important;border-radius:0!important;border-color:#283f41!important;background:#122022!important}.signalCard:hover{transform:none;border-color:#3a7170!important}.marketOverview{margin-top:18px}.marketOverviewHead h3{font-family:"DM Sans",system-ui,sans-serif;color:#e8f4f3}.marketCard{background:#142023;border-color:#2a4042;border-radius:5px}.marketCard:hover{border-color:var(--cyan)}#signalTable{margin-top:12px;background:#0f1517;border:1px solid #2a4143;border-radius:3px;overflow:hidden}#signalTable th{background:#152123;color:#8ca5a5;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}#signalTable td{border-color:#1e3032;color:#d8e6e5}.tfBadge{background:#183033;border-color:#31585a;color:var(--cyan)}
 .howItWorks{margin-top:34px}.howHeader{text-align:center}.howHeader h3{font-size:25px;margin:0;color:#f0fbfa}.howHeader p{margin:6px 0 18px;color:#91a6a7;font-size:12px}.howGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.howGrid article{min-height:135px;padding:19px;border:1px solid #2c4547;background:linear-gradient(145deg,#142023,#101719);border-radius:5px}.howGrid span{display:grid;width:29px;height:29px;place-items:center;border:1px solid var(--cyan);border-radius:6px;color:var(--cyan);font-weight:800;box-shadow:0 0 15px rgba(17,230,223,.12)}.howGrid h4{margin:13px 0 7px;font-size:16px;color:#edf8f7}.howGrid p{margin:0;font-size:12px;line-height:1.55;color:#a4b6b6}
 .chartModal{background:rgba(1,8,10,.72)}.chartModalCard{background:#101719;border-color:#2a4143}.chartModalHead{background:#152123;border-color:#2a4143;color:#dceeed}.chartModalClose{background:#1c3032;color:var(--cyan);border-color:#365759}
+/* Public landing + member-only scanner gate. Markets remain visible to everyone. */
+.landingView{display:none}.landingHero{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:center;gap:30px;padding:48px;border:1px solid #284d50;border-radius:8px;background:radial-gradient(circle at 88% 12%,rgba(17,230,223,.16),transparent 22rem),linear-gradient(135deg,#142528,#0d1518)}.landingHero h2{margin:10px 0 14px;font-size:clamp(38px,5vw,68px);line-height:1.02;color:#f1fbfa;letter-spacing:-.05em}.landingHero h2 span{color:var(--cyan)}.landingHero p{max-width:650px;color:#a9c0c0;font-size:16px;line-height:1.65}.landingActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:25px}.landingPrimary,.landingSecondary{width:auto!important;margin:0!important;border-radius:5px!important;padding:12px 17px!important;font-weight:800!important}.landingPrimary{background:var(--cyan)!important;color:#072023!important}.landingSecondary{background:#17272a!important;color:#dff6f4!important;border:1px solid #3c5f61!important}.landingRadar{width:230px;height:230px;border:1px solid rgba(17,230,223,.45);border-radius:50%;position:relative;justify-self:end;overflow:hidden;background:radial-gradient(circle,#1e7774 0 3px,transparent 4px),repeating-radial-gradient(circle,transparent 0 36px,rgba(17,230,223,.16) 37px 38px)}.landingRadar div{position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 275deg,rgba(17,230,223,.36) 326deg,transparent 360deg);animation:landingSweep 3s linear infinite}.landingRadar i{position:absolute;left:50%;top:0;width:1px;height:100%;background:rgba(17,230,223,.35)}.landingRadar b{position:absolute;left:0;top:50%;width:100%;height:1px;background:rgba(17,230,223,.35)}@keyframes landingSweep{to{transform:rotate(360deg)}}.landingStats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.landingStats article,.landingSection,.whitepaper{border:1px solid #294448;border-radius:7px;background:#111d20}.landingStats article{padding:18px}.landingStats b{display:block;font:800 28px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--cyan)}.landingStats span{display:block;margin-top:6px;color:#a5bab9;font-size:12px}.landingSection{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:24px;margin-top:18px}.landingSection h3,.whitepaper h3{margin:6px 0 8px;font-size:24px;color:#f1fbfa}.landingSection p,.whitepaper p{margin:0;color:#aac0c0;line-height:1.6}.whitepaper{padding:25px;margin-top:18px}.whitepaper details{margin-top:16px;padding-top:15px;border-top:1px solid #294448;color:#d7e9e8}.whitepaper summary{cursor:pointer;color:var(--cyan);font-weight:800}.scannerGate{position:fixed;inset:0;z-index:900;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(3,11,13,.22);pointer-events:none}.scannerGate.open{display:flex;pointer-events:auto}.scannerGate>div{width:min(460px,100%);padding:30px;border:1px solid #3d6667;border-radius:8px;background:#122225;box-shadow:0 20px 80px rgba(0,0,0,.58);text-align:center}.scannerGate h2{margin:8px 0;color:#f1fbfa;font-size:28px}.scannerGate p{margin:0 0 19px;color:#b0c5c5;line-height:1.55}.scannerGate .landingSecondary{margin-left:8px!important}body.scannerLocked #engineDashboard,body.scannerLocked .scannerTabs,body.scannerLocked #btcLongShortBox,body.scannerLocked #liveView,body.scannerLocked #historyView,body.scannerLocked #view-edge,body.scannerLocked #view-rejects{filter:blur(9px);pointer-events:none;user-select:none}@media(max-width:760px){.landingHero{grid-template-columns:1fr;padding:28px}.landingRadar{display:none}.landingStats{grid-template-columns:1fr}.landingSection{align-items:flex-start;flex-direction:column}.scannerGate .landingSecondary{margin:9px 0 0!important}}
 /* Clear, high-contrast alert summaries. The detailed metrics live in one shared Details view. */
 .appNav{margin-left:86px}.signalCard{padding:14px 16px!important;background:#142326!important;border-color:#355154!important}.signalCard .small{color:#c3d1d2!important}.signalCard .muted{color:#9fb2b4!important}.signalSummary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.signalMeta{color:#d8e9e8;font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace}.signalMeta .yellow{color:#67d9ff!important}.detailsBtn{width:auto!important;margin:0!important;padding:7px 12px!important;border:1px solid #16cfc9!important;background:#0d3133!important;color:#69fff7!important;border-radius:4px!important;font-size:12px!important}.detailsBtn:hover{background:#13464a!important;color:#fff!important}.detailsModal{position:fixed;inset:0;z-index:1250;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(1,8,10,.82);backdrop-filter:blur(8px)}.detailsModal.open{display:flex}.detailsCard{width:min(1080px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#101a1c;border:1px solid #355154;border-radius:8px;box-shadow:0 26px 90px rgba(0,0,0,.58)}.detailsHead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#162527;border-bottom:1px solid #355154;color:#efffff;font:700 15px "DM Sans",system-ui,sans-serif}.detailsBody{padding:18px;color:#dcebea}.detailsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.detailItem{padding:11px 12px;background:#0c1517;border:1px solid #294447;border-radius:5px}.detailItem span{display:block;color:#93aaac;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.detailItem b{display:block;margin-top:5px;color:#f0fffe;font:600 14px ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-word}.detailsChart{width:100%;height:480px;border:1px solid #294447;border-radius:5px;background:#0c1517}.detailsNote{margin:0 0 14px;color:#b9cbcc;line-height:1.6}.yellow{color:#68dbff!important}.green{color:#4df0a8!important}.red{color:#ff7892!important}.histCard{background:#142326!important;border-color:#355154!important;color:#e6f4f3}.histLbl{color:#9fb2b4!important}@media(max-width:900px){.appNav{margin-left:48px}.detailsGrid{grid-template-columns:1fr 1fr}.detailsChart{height:360px}}
 @media(max-width:900px){header{min-height:92px;align-items:flex-start;padding-top:17px}.appNav{position:absolute;left:64px;top:50px;margin:0}.authNav,.accountPill{top:15px;right:12px}.container{padding:16px 10px}.engineDashboard{grid-template-columns:1fr}.engineCard{border-right:0;border-bottom:1px solid var(--console-line)}.engineCard:last-child{border-bottom:0}.marketOverviewGrid,.howGrid{grid-template-columns:1fr}.scannerOrb{display:none}}
@@ -308,6 +322,7 @@ const WORKER_RUNTIME = new URLSearchParams(location.search).has("worker");
 let serverHistory=[];
 let serverRejections=[];
 let serverScannerStatus=null;
+let viewerAuthenticated=false;
 // Server alerts are shared by every device.  Keep the IDs already present
 // when this browser opens so only genuinely new server alerts make a sound.
 const announcedAlertIds=new Set();
@@ -2399,16 +2414,27 @@ function openScannerDetails(){
   openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("5m last scan",date(s.lastRun?.["5m"]))}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
 }
 function setAppPage(page){
-  const markets=page==="markets";
+  const worker=WORKER_RUNTIME;
+  const home=page==="home" && !worker;
+  const markets=page==="markets" && !worker;
+  const scanner=!home&&!markets;
+  const locked=scanner&&!viewerAuthenticated&&!worker;
+  document.body.classList.toggle("scannerLocked",locked);
+  document.getElementById("scannerGate")?.classList.toggle("open",locked);
+  document.getElementById("landingView").style.display=home?"":"none";
   document.getElementById("marketsView").style.display=markets?"":"none";
-  document.getElementById("liveView").style.display=markets?"none":"";
+  document.getElementById("liveView").style.display=scanner?"":"none";
   const engineDashboard=document.getElementById("engineDashboard");
-  if(engineDashboard) engineDashboard.style.display=markets?"none":"grid";
+  if(engineDashboard) engineDashboard.style.display=scanner?"grid":"none";
   const scannerTabs=document.querySelector(".scannerTabs");
-  if(scannerTabs) scannerTabs.style.display=markets?"none":"flex";
+  if(scannerTabs) scannerTabs.style.display=scanner?"flex":"none";
+  document.getElementById("homeNav")?.classList.toggle("active",home);
   document.getElementById("marketsNav").classList.toggle("active",markets);
-  document.getElementById("scannerNav").classList.toggle("active",!markets);
-  if(!markets) renderAll(); else renderMarkets();
+  document.getElementById("scannerNav").classList.toggle("active",scanner);
+  const lock=document.getElementById("scannerLockMark");
+  if(lock) lock.style.display=viewerAuthenticated||worker?"none":"";
+  if(scanner) setView(currentView||"live");
+  if(markets) renderMarkets();
 }
 
 function setView(v){
@@ -3054,7 +3080,7 @@ async function boot(){
   if(WORKER_RUNTIME) await refreshAssetPool(false);   // the dedicated VPS worker owns all Binance requests
   else await syncServerScannerState();
   renderAll();
-  setAppPage("markets");
+  setAppPage(WORKER_RUNTIME?"scanner":"home");
   updateEngineStatus();
   renderSizer();                   // position-size calculator
   if(WORKER_RUNTIME){
@@ -3153,6 +3179,8 @@ async function initializeAuth(){
   try{
     const response=await fetch("/api/auth/status");
     const auth=await response.json();
+    viewerAuthenticated=Boolean(auth.user);
+    setAppPage("home");
     if(!auth.configured){
       document.getElementById("googleLogin").href="#";
       document.getElementById("googleLogin").onclick=(event)=>{event.preventDefault();error.textContent="Google sign-in is being configured. Please use email and password for now.";};
