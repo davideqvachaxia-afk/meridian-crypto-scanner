@@ -31,11 +31,11 @@ app.get("/api/scanner/status", (_req, res) => {
     state: online ? status.state : "offline"
   });
 });
-app.get("/api/alerts/active", (_req, res) => res.json({ alerts: scannerStore.active() }));
-app.get("/api/alerts/history", (req, res) => res.json({ alerts: scannerStore.history(Math.min(Number(req.query.limit) || 500, 1000)) }));
-app.get("/api/scanner/rejections", (req, res) => res.json({ rejections: scannerStore.rejections(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/alerts/active", requireMember, (_req, res) => res.json({ alerts: scannerStore.active() }));
+app.get("/api/alerts/history", requireMember, (req, res) => res.json({ alerts: scannerStore.history(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/scanner/rejections", requireMember, (req, res) => res.json({ rejections: scannerStore.rejections(Math.min(Number(req.query.limit) || 500, 1000)) }));
 app.get("/api/markets/overview", (_req, res) => res.json(scannerStore.market()));
-app.get("/api/scanner/events", (req, res) => {
+app.get("/api/scanner/events", requireMember, (req, res) => {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
   const send = () => res.write(`event: scanner\\ndata: ${JSON.stringify({ status: scannerStore.status(), alerts: scannerStore.active() })}\\n\\n`);
   send();
@@ -62,6 +62,10 @@ function sessionFor(req) {
   const received = signature ? Buffer.from(signature) : null;
   if (!body || !expected || !received || expected.length !== received.length || !crypto.timingSafeEqual(received, expected)) return null;
   try { const user = JSON.parse(Buffer.from(body, "base64url").toString()); return user.exp > Date.now() ? user : null; } catch { return null; }
+}
+function requireMember(req, res, next) {
+  if (!sessionFor(req)) return res.status(401).json({ error: "Sign in to access the Meridian Scanner." });
+  next();
 }
 function setCookie(res, name, value, extra = "") { res.append("Set-Cookie", `${name}=${encodeURIComponent(value)}; ${cookieOptions}${extra}`); }
 
@@ -139,3 +143,4 @@ const port = Number(process.env.PORT || 3000);
 const server = app.listen(port, "0.0.0.0", () => console.log(`Meridian is listening on ${port}`));
 async function close() { server.close(() => process.exit(0)); }
 process.once("SIGINT", close); process.once("SIGTERM", close);
+  
