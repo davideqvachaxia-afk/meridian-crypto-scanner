@@ -42,11 +42,15 @@ export class ScannerWorker {
       this.browser.on("disconnected", () => { if (this.state === "running") this.state = "error"; });
       await this.page.goto(this.baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
       await this.page.waitForFunction(() => typeof startScan === "function", null, { timeout: 30000 });
-      // Do not detach this promise: a failed priming phase used to leave the
-      // worker marked as online while no timeframe loop had actually started.
-      // Waiting here lets the service restart cleanly and guarantees that the
-      // first four scan timestamps exist before we publish `running`.
-      await this.page.evaluate(async () => { await startScan(); });
+      // The page owns a long initial candle prime. Keep it asynchronous so a
+      // slow Binance response cannot hold the Playwright control channel open
+      // long enough to crash the target. A rejected boot is retained on the
+      // page and surfaced by collect() as a scanner error.
+      await this.page.evaluate(() => {
+        void startScan().catch((error) => {
+          window.__meridianScannerBootError = String(error?.message || error);
+        });
+      });
       this.state = "running";
       this.store.setMeta("state", "running");
       this.timer = setInterval(() => void this.collect(), 5000);
@@ -79,10 +83,12 @@ export class ScannerWorker {
         rejections: typeof loadRejections === "function" ? loadRejections() : [],
         poolSize: Array.isArray(assetPool) ? assetPool.length : 0,
         lastRun: Object.fromEntries(timeframes.map(tf => [tf, engineState?.[tf]?.lastRun ? new Date(engineState[tf].lastRun).toISOString() : null])),
+        bootError: window.__meridianScannerBootError || null,
         rateLimited: Boolean(rateLimited), state: scanning ? "running" : "initializing",
         market: { assetPool: Array.isArray(assetPool) ? assetPool : [], tickers: typeof tickerMap === "object" ? tickerMap : {} }
         };
       });
+      if (snapshot.bootError) throw new Error(`Scanner boot failed: ${snapshot.bootError}`);
       this.store.syncSnapshot(snapshot);
       const rows = snapshot.active;
       for (const row of rows) if (row?.id && !this.seen.has(row.id)) {
