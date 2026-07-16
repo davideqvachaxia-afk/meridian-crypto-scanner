@@ -95,3 +95,4 @@ export class ScannerWorker {
     this.state = "stopped";
   }
 }
+  
