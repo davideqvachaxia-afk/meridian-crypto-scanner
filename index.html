@@ -313,8 +313,24 @@ header::after{display:none}header h1{font-family:"DM Sans",system-ui,sans-serif;
 .appNav{margin-left:86px}.signalCard{padding:14px 16px!important;background:#142326!important;border-color:#355154!important}.signalCard .small{color:#c3d1d2!important}.signalCard .muted{color:#9fb2b4!important}.signalSummary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.signalMeta{color:#d8e9e8;font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace}.signalMeta .yellow{color:#67d9ff!important}.detailsBtn{width:auto!important;margin:0!important;padding:7px 12px!important;border:1px solid #16cfc9!important;background:#0d3133!important;color:#69fff7!important;border-radius:4px!important;font-size:12px!important}.detailsBtn:hover{background:#13464a!important;color:#fff!important}.detailsModal{position:fixed;inset:0;z-index:1250;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(1,8,10,.82);backdrop-filter:blur(8px)}.detailsModal.open{display:flex}.detailsCard{width:min(1080px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#101a1c;border:1px solid #355154;border-radius:8px;box-shadow:0 26px 90px rgba(0,0,0,.58)}.detailsHead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#162527;border-bottom:1px solid #355154;color:#efffff;font:700 15px "DM Sans",system-ui,sans-serif}.detailsBody{padding:18px;color:#dcebea}.detailsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.detailItem{padding:11px 12px;background:#0c1517;border:1px solid #294447;border-radius:5px}.detailItem span{display:block;color:#93aaac;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.detailItem b{display:block;margin-top:5px;color:#f0fffe;font:600 14px ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-word}.detailsChart{width:100%;height:480px;border:1px solid #294447;border-radius:5px;background:#0c1517}.detailsNote{margin:0 0 14px;color:#b9cbcc;line-height:1.6}.yellow{color:#68dbff!important}.green{color:#4df0a8!important}.red{color:#ff7892!important}.histCard{background:#142326!important;border-color:#355154!important;color:#e6f4f3}.histLbl{color:#9fb2b4!important}@media(max-width:900px){.appNav{margin-left:48px}.detailsGrid{grid-template-columns:1fr 1fr}.detailsChart{height:360px}}
 @media(max-width:900px){header{min-height:92px;align-items:flex-start;padding-top:17px}.appNav{position:absolute;left:64px;top:50px;margin:0}.authNav,.accountPill{top:15px;right:12px}.container{padding:16px 10px}.engineDashboard{grid-template-columns:1fr}.engineCard{border-right:0;border-bottom:1px solid var(--console-line)}.engineCard:last-child{border-bottom:0}.marketOverviewGrid,.howGrid{grid-template-columns:1fr}.scannerOrb{display:none}}
 </style>
+<style>
+.accountMenu{position:fixed;top:10px;right:20px;z-index:1400;display:none}.accountMenu .accountPill{position:static!important;display:flex!important;min-height:36px;padding:5px 9px!important;align-items:center;gap:8px;background:#162124!important;border:1px solid #385052!important;border-radius:999px!important;color:#edfafa!important;box-shadow:none!important;cursor:pointer}.accountMenu .accountPill:hover{border-color:#54a8a5!important}.accountMenu .accountPill img{width:23px;height:23px;border-radius:50%;background:#1e6d2d}.accountChevron{color:var(--cyan);font-size:16px;line-height:1;transition:transform .18s}.accountMenu.open .accountChevron{transform:rotate(180deg)}.accountDropdown{position:absolute;right:0;top:46px;width:255px;display:none;padding:8px;background:#101b1d;border:1px solid #36565a;border-radius:7px;box-shadow:0 18px 50px rgba(0,0,0,.45)}.accountMenu.open .accountDropdown{display:block}.accountDropHead{padding:10px 11px 12px}.accountDropHead b,.accountDropHead small{display:block}.accountDropHead b{color:#eefafa;font-size:13px}.accountDropHead small{overflow:hidden;margin-top:4px;color:#91a6a8;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.accountDropHead em{display:inline-block;margin-top:9px;padding:3px 7px;border:1px solid #2a6e65;border-radius:999px;background:#123c39;color:#61f3dc;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;font-style:normal}.accountDropdown button{display:flex;width:100%;padding:10px 11px;align-items:center;justify-content:space-between;border:0;border-radius:4px;background:transparent;color:#d6e5e4;text-align:left;font-size:12px}.accountDropdown button:hover{background:#183034;color:#69fff7}.accountDropdown button span{color:#7ea3a4}.accountDivider{height:1px;margin:7px 4px;background:#2a4346}.accountDropdown .accountLogout{color:#ff8ba0}.accountDropdown .accountLogout:hover{background:#3a1c27;color:#ffb3c0}.accountModal{position:fixed;inset:0;z-index:1500;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,9,11,.76);backdrop-filter:blur(7px)}.accountModal.open{display:flex}.accountModalCard{position:relative;width:min(500px,100%);padding:27px;border:1px solid #3a6063;border-radius:8px;background:#112023;box-shadow:0 25px 80px rgba(0,0,0,.55)}.accountModalCard h2{margin:8px 0 16px;color:#efffff;font-size:28px}.accountModalClose{position:absolute;right:12px;top:10px;padding:5px 9px;background:transparent;color:#94abab;font-size:20px}.accountModalClose:hover{color:#fff}.accountInfo{display:grid;gap:10px}.accountInfo article{padding:13px;border:1px solid #29484a;border-radius:5px;background:#0c1719}.accountInfo span{display:block;color:#91aaab;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.accountInfo b,.accountInfo p{display:block;margin:6px 0 0;color:#e7f3f2;line-height:1.55}.accountInfo p{color:#b4c8c8;font-size:13px}.accountModalAction{margin-top:12px!important;width:auto!important;padding:10px 13px!important;border:1px solid #3c6668!important;background:#163337!important;color:#74fff0!important}.accountModalAction:hover{background:#1b4548!important}
+@media(max-width:900px){.accountMenu{top:15px;right:12px}.accountDropdown{top:44px;width:240px}}
+</style>
 <div class="authNav" id="authNav"><a href="#login" id="loginOpen">Log in</a><a href="#signup" id="signupOpen">Sign up</a></div>
-<div class="accountPill" id="accountPill"><img id="accountPicture" alt=""><span id="accountName"></span><button id="logoutButton">Log out</button></div>
+<div class="accountMenu" id="accountMenu">
+  <button class="accountPill" id="accountPill" type="button" aria-haspopup="menu" aria-expanded="false"><img id="accountPicture" alt=""><span id="accountName"></span><span class="accountChevron">⌄</span></button>
+  <div class="accountDropdown" id="accountDropdown" role="menu">
+    <div class="accountDropHead"><b id="accountMenuName">Meridian account</b><small id="accountEmail"></small><em>Free plan</em></div>
+    <button type="button" data-account-view="profile">My account <span>›</span></button>
+    <button type="button" data-account-view="billing">Subscription &amp; billing <span>›</span></button>
+    <button type="button" data-account-view="notifications">Notifications <span>›</span></button>
+    <button type="button" data-account-view="security">Security <span>›</span></button>
+    <div class="accountDivider"></div>
+    <button type="button" class="accountLogout" id="logoutButton">Log out <span>↗</span></button>
+  </div>
+</div>
+<div class="accountModal" id="accountModal" aria-hidden="true"><section class="accountModalCard" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle"><button class="accountModalClose" id="accountModalClose" type="button">×</button><div class="scannerLabel" id="accountModalKicker">ACCOUNT</div><h2 id="accountModalTitle">My account</h2><div id="accountModalBody"></div></section></div>
 <div class="authModal" id="authModal"><div class="authCard"><button class="authClose" id="authClose">×</button><h2 id="authTitle">Welcome back</h2><p class="small muted" id="authSubtitle">Log in to your Meridian account.</p><form id="authForm"><label id="nameLabel">Name<input id="authName" autocomplete="name" required></label><label>Email<input id="authEmail" type="email" autocomplete="email" required></label><label>Password<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required></label><button class="authSubmit" id="authSubmit" type="submit">Log in</button></form><a class="googleButton" id="googleLogin" href="/auth/google"><span class="googleG">G</span> Continue with Google</a><p class="authSwitch" id="authSwitch">New to Meridian? <button type="button">Create an account</button></p><div class="authError" id="authError"></div></div></div>
 
 <script>
@@ -3163,7 +3179,8 @@ async function initializeAuth(){
   modal.onclick=(event)=>{if(event.target===modal) modal.classList.remove("open");};
   if(new URLSearchParams(location.search).has("worker")){
     nav.remove(); modal.remove();
-    document.getElementById("accountPill").remove();
+    document.getElementById("accountMenu").remove();
+    document.getElementById("accountModal").remove();
     return;
   }
   chooseMode("login");
@@ -3191,10 +3208,38 @@ async function initializeAuth(){
       return;
     }
     nav.style.display="none";
+    const accountMenu=document.getElementById("accountMenu");
     const pill=document.getElementById("accountPill");
-    pill.style.display="flex";
+    accountMenu.style.display="block";
     document.getElementById("accountName").textContent=auth.user.name;
+    document.getElementById("accountMenuName").textContent=auth.user.name;
+    document.getElementById("accountEmail").textContent=auth.user.email||"Meridian member";
     if(auth.user.picture) document.getElementById("accountPicture").src=auth.user.picture;
+    const accountDropdown=document.getElementById("accountDropdown");
+    const accountModal=document.getElementById("accountModal");
+    const accountModalKicker=document.getElementById("accountModalKicker");
+    const accountModalTitle=document.getElementById("accountModalTitle");
+    const accountModalBody=document.getElementById("accountModalBody");
+    const closeAccountMenu=()=>{ accountMenu.classList.remove("open"); pill.setAttribute("aria-expanded","false"); };
+    const closeAccountModal=()=>{ accountModal.classList.remove("open"); accountModal.setAttribute("aria-hidden","true"); };
+    const accountViews={
+      profile:{kicker:"ACCOUNT",title:"My account",body:`<div class="accountInfo"><article><span>Name</span><b>${escapeHtml(auth.user.name||"Meridian member")}</b></article><article><span>Email</span><b>${escapeHtml(auth.user.email||"Not available")}</b></article><article><span>Membership</span><p>Your Meridian account has access to the live scanner, alerts, history and charts.</p></article></div>`},
+      billing:{kicker:"MEMBERSHIP",title:"Subscription & billing",body:`<div class="accountInfo"><article><span>Current plan</span><b>Free plan</b></article><article><span>Billing</span><p>Subscription checkout will appear here when Meridian plans launch. Your live scanner access is active now.</p></article></div>`},
+      notifications:{kicker:"ALERTS",title:"Notifications",body:`<div class="accountInfo"><article><span>Alert sound</span><p>Space alert sound is enabled for new server signals after you interact with this page.</p><button class="accountModalAction" type="button" id="accountTestSound">Test alert sound</button></article><article><span>Browser notifications</span><p>Enable notifications to receive desktop alerts while Meridian is open.</p><button class="accountModalAction" type="button" id="accountEnableNotify">Enable notifications</button></article></div>`},
+      security:{kicker:"SECURITY",title:"Security",body:`<div class="accountInfo"><article><span>Sign-in</span><p>Your account is protected by your Meridian password or the Google account you connected.</p></article><article><span>Password</span><p>Password reset and Google connection controls will be added here in the next account update.</p></article></div>`}
+    };
+    const showAccountView=(view)=>{
+      const item=accountViews[view]; if(!item) return;
+      closeAccountMenu(); accountModalKicker.textContent=item.kicker; accountModalTitle.textContent=item.title; accountModalBody.innerHTML=item.body;
+      accountModal.classList.add("open"); accountModal.setAttribute("aria-hidden","false");
+      document.getElementById("accountTestSound")?.addEventListener("click",()=>testSound());
+      document.getElementById("accountEnableNotify")?.addEventListener("click",()=>requestNotify());
+    };
+    pill.onclick=(event)=>{ event.stopPropagation(); const open=!accountMenu.classList.contains("open"); accountMenu.classList.toggle("open",open); pill.setAttribute("aria-expanded",String(open)); };
+    accountDropdown.querySelectorAll("[data-account-view]").forEach(button=>button.onclick=()=>showAccountView(button.dataset.accountView));
+    document.getElementById("accountModalClose").onclick=closeAccountModal;
+    accountModal.onclick=(event)=>{if(event.target===accountModal) closeAccountModal();};
+    document.addEventListener("click",(event)=>{if(!accountMenu.contains(event.target)) closeAccountMenu();});
     document.getElementById("logoutButton").onclick=async()=>{ await fetch("/auth/logout",{method:"POST"}); location.href="/"; };
   }catch{
     error.textContent="Unable to check sign-in status. Please refresh the page.";
