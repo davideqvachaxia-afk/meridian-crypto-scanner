@@ -2167,9 +2167,16 @@ async function startScan(){
   await primeAllCandles();   // fills candleCache + levelCache
   primed=true;
   if(!scanning) return;      // user may have hit Stop during the prime
-  TIMEFRAMES.forEach(tf=>{
-    fastTick(tf);
-    scanIntervals.push(setInterval(()=>{ if(scanning) fastTick(tf); },TF_RULES[tf].fastIntervalMs));
+  // Do not burst all four 400-market scans at the same instant after priming.
+  // The cadence for every timeframe is unchanged; only their first run is
+  // staggered so the server-owned Chromium page stays responsive on startup.
+  TIMEFRAMES.forEach((tf,index)=>{
+    const begin=async()=>{
+      if(!scanning) return;
+      await fastTick(tf);
+      scanIntervals.push(setInterval(()=>{ if(scanning) fastTick(tf); },TF_RULES[tf].fastIntervalMs));
+    };
+    scanIntervals.push(setTimeout(()=>{ void begin(); },index*12000));
   });
   scanIntervals.push(setInterval(()=>{ if(scanning) heavyRecalcAll(); },HEAVY_RECALC_MS));
   scanIntervals.push(setInterval(()=>{ if(scanning) refreshAssetPool(false); },ASSET_POOL_REFRESH_MS));
