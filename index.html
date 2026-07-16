@@ -2421,13 +2421,13 @@ function setAppPage(page){
   const locked=scanner&&!viewerAuthenticated&&!worker;
   document.body.classList.toggle("scannerLocked",locked);
   document.getElementById("scannerGate")?.classList.toggle("open",locked);
-  document.getElementById("landingView").style.display=home?"":"none";
+  document.getElementById("landingView").style.display=home?"block":"none";
   document.getElementById("marketsView").style.display=markets?"":"none";
   document.getElementById("liveView").style.display=scanner?"":"none";
   const engineDashboard=document.getElementById("engineDashboard");
   if(engineDashboard) engineDashboard.style.display=scanner?"grid":"none";
   const scannerTabs=document.querySelector(".scannerTabs");
-  if(scannerTabs) scannerTabs.style.display=scanner?"flex":"none";
+  if(scannerTabs) scannerTabs.style.setProperty("display",scanner?"flex":"none","important");
   document.getElementById("homeNav")?.classList.toggle("active",home);
   document.getElementById("marketsNav").classList.toggle("active",markets);
   document.getElementById("scannerNav").classList.toggle("active",scanner);
