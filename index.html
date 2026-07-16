@@ -308,6 +308,10 @@ const WORKER_RUNTIME = new URLSearchParams(location.search).has("worker");
 let serverHistory=[];
 let serverRejections=[];
 let serverScannerStatus=null;
+// Server alerts are shared by every device.  Keep the IDs already present
+// when this browser opens so only genuinely new server alerts make a sound.
+const announcedAlertIds=new Set();
+let alertsHydrated=false;
 /* =========================================================================
    CRYPTO SCANNER PRO — FUTURES MTF ENGINE
    Key design decisions vs the spot engine:
@@ -2242,9 +2246,9 @@ function playBeep(kind){
     try{
       const now=ctx.currentTime;
       const up=kind!=="down";
-      function tone(f1,f2,t0,dur,vol){
+      function tone(f1,f2,t0,dur,vol,shape="sine"){
         const o=ctx.createOscillator(), g=ctx.createGain();
-        o.type="triangle";                       // sharper, more noticeable than sine
+        o.type=shape;
         o.frequency.setValueAtTime(f1,now+t0);
         o.frequency.exponentialRampToValueAtTime(f2,now+t0+dur*0.6);
         g.gain.setValueAtTime(0.0001,now+t0);
@@ -2253,10 +2257,10 @@ function playBeep(kind){
         o.connect(g); g.connect(ctx.destination);
         o.start(now+t0); o.stop(now+t0+dur+0.02);
       }
-      // loud triple-beep so it actually grabs attention
-      tone(up?720:560, up?1050:420, 0,    0.42, 0.9);
-      tone(up?900:460, up?900:460,  0.20, 0.40, 0.85);
-      tone(up?1080:400,up?1080:400, 0.42, 0.42, 0.9);
+      // A clear "space radar" sweep: present but not harsh or distorted.
+      tone(up?440:620, up?980:310, 0,    0.46, 0.26);
+      tone(up?720:430, up?1280:360, 0.18, 0.52, 0.22,"triangle");
+      tone(up?1080:360,up?1480:250, 0.44, 0.40, 0.18);
     }catch(e){ console.warn("beep failed",e); }
   };
   // if still suspended, wait a tick for resume() to take effect, then fire
@@ -3079,6 +3083,15 @@ async function syncServerScannerState(){
     tickerMap=market.tickers||{};
     Object.keys(activeRows).forEach(id=>delete activeRows[id]);
     active.forEach(row=>{ if(row?.id) activeRows[row.id]=row; });
+    // The first API load is only a snapshot.  On later SSE/poll updates,
+    // notify the browser exactly once for each newly-created server alert.
+    active.forEach(row=>{
+      if(!row?.id) return;
+      const isNew=alertsHydrated&&!announcedAlertIds.has(row.id);
+      announcedAlertIds.add(row.id);
+      if(isNew) fireAlertFx(row);
+    });
+    alertsHydrated=true;
     updateEngineStatus(); renderAll(); populateSymbolList();
   }catch(error){
     serverScannerStatus={running:false,lastError:"Scanner status is temporarily unavailable.",lastRun:{}};
