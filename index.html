@@ -3029,3 +3029,135 @@ void initializeAuth();
 </script>
 </body>
 </html>
+
+<style>.appNav{margin-left:86px}.signalCard{padding:14px 16px!important;background:#142326!important;border-color:#355154!important}.signalCard .small{color:#c3d1d2!important}.signalCard .muted{color:#9fb2b4!important}.signalSummary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.signalMeta{color:#d8e9e8;font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace}.signalMeta .yellow{color:#67d9ff!important}.detailsBtn{width:auto!important;margin:0!important;padding:7px 12px!important;border:1px solid #16cfc9!important;background:#0d3133!important;color:#69fff7!important;border-radius:4px!important;font-size:12px!important}.detailsBtn:hover{background:#13464a!important;color:#fff!important}.detailsModal{position:fixed;inset:0;z-index:1250;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(1,8,10,.82);backdrop-filter:blur(8px)}.detailsModal.open{display:flex}.detailsCard{width:min(1080px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#101a1c;border:1px solid #355154;border-radius:8px;box-shadow:0 26px 90px rgba(0,0,0,.58)}.detailsHead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:#162527;border-bottom:1px solid #355154;color:#efffff;font:700 15px "DM Sans",system-ui,sans-serif}.detailsBody{padding:18px;color:#dcebea}.detailsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.detailItem{padding:11px 12px;background:#0c1517;border:1px solid #294447;border-radius:5px}.detailItem span{display:block;color:#93aaac;font:700 10px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}.detailItem b{display:block;margin-top:5px;color:#f0fffe;font:600 14px ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-word}.detailsChart{width:100%;height:480px;border:1px solid #294447;border-radius:5px;background:#0c1517}.detailsNote{margin:0 0 14px;color:#b9cbcc;line-height:1.6}.yellow{color:#68dbff!important}.green{color:#4df0a8!important}.red{color:#ff7892!important}.histCard{background:#142326!important;border-color:#355154!important;color:#e6f4f3}.histLbl{color:#9fb2b4!important}@media(max-width:900px){.appNav{margin-left:48px}.detailsGrid{grid-template-columns:1fr 1fr}.detailsChart{height:360px}}
+@media(max-width:900px){header{min-height:92px;align-items:flex-start;padding-top:17px}.appNav{position:absolute;left:64px;top:50px;margin:0}.authNav,.accountPill{top:15px;right:12px}.container{padding:16px 10px}.engineDashboard{grid-template-columns:1fr}.engineCard{border-right:0;border-bottom:1px solid var(--console-line)}.engineCard:last-child{border-bottom:0}.marketOverviewGrid,.howGrid{grid-template-columns:1fr}.scannerOrb{display:none}}
+</style>
+<script>
+if(!document.getElementById("detailsModal")) document.body.insertAdjacentHTML("beforeend", "<div id=\"detailsModal\" class=\"detailsModal\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Signal details\" onclick=\"if(event.target===this)closeDetails()\"><div class=\"detailsCard\"><div class=\"detailsHead\"><span id=\"detailsTitle\">Details</span><button class=\"chartModalClose\" onclick=\"closeDetails()\">Close</button></div><div id=\"detailsBody\" class=\"detailsBody\"></div></div></div>");
+try{if(!WORKER_RUNTIME){localStorage.removeItem(HISTORY_KEY);localStorage.removeItem(REJECT_KEY);}}catch(_){}
+// Browser pages only display the shared server state. Detailed scan timings are
+// intentionally kept behind Details so the alert panel stays legible.
+function updateEngineStatus(){
+  const box=document.getElementById("engineStatusBox");
+  if(!box) return;
+  if(!WORKER_RUNTIME){
+    const s=serverScannerStatus;
+    const heartbeat=s?.lastHeartbeat ? new Date(s.lastHeartbeat) : null;
+    const online=Boolean(s?.running && heartbeat && Date.now()-heartbeat.getTime()<120000);
+    box.innerHTML=`<div class="signalSummary"><span><b>Scanner 24/7</b> <span class="${online?'green':'red'}">${online?'ONLINE':'OFFLINE'}</span></span><button class="detailsBtn" onclick="openScannerDetails()">Details</button></div>${s?.lastError?`<div class="red small" style="margin-top:8px">${s.lastError}</div>`:""}`;
+    return;
+  }
+  const last=Object.values(engineState).map(v=>v?.lastRun||0).filter(Boolean).sort().pop();
+  box.innerHTML=`<div class="signalSummary"><span><b>Scanner worker</b> <span class="${scanning?'green':'red'}">${scanning?'ONLINE':'OFFLINE'}</span></span><span class="small">${last?new Date(last).toLocaleTimeString():"initializing"}</span></div>`;
+}
+
+
+function renderMarkets(){
+  const rows=document.getElementById("marketsRows"), count=document.getElementById("marketsCount");
+  if(!rows) return;
+  if(!assetPool.length){ rows.innerHTML='<tr><td colspan="6" class="muted" style="padding:28px;text-align:center">Loading the futures universe…</td></tr>'; return; }
+  if(count) count.textContent=`${assetPool.length} markets monitored`;
+  rows.innerHTML=assetPool.map((coin,index)=>{
+    const change=Number(coin.priceChangePercent)||0, cls=change>=0?"green":"red";
+    const sign=change>=0?"+":"";
+    const bar=Math.min(100,Math.max(8,Math.abs(change)*13));
+    return `<tr onclick="openMarketDetails('${coin.symbol}')" style="cursor:pointer" title="Open ${coin.symbol} details"><td class="marketRank">${index+1}</td><td class="marketSymbol">${coin.symbol.replace("USDT","/USDT")}</td><td class="mono">${tablePrice(coin.lastPrice)}</td><td class="${cls}">${sign}${change.toFixed(2)}%</td><td class="mono">${compactUSD(coin.quoteVolume)}</td><td><button class="detailsBtn" onclick="event.stopPropagation();openMarketDetails('${coin.symbol}')">Details</button></td></tr>`;
+  }).join("");
+}
+
+function detailText(value, fallback="—"){
+  if(value==null || value==="" || Number.isNaN(value)) return fallback;
+  return String(value);
+}
+function detailNumber(value){
+  const n=Number(value);
+  return Number.isFinite(n)?n.toPrecision(7):"—";
+}
+function detailItem(label,value,klass=""){
+  return `<div class="detailItem"><span>${label}</span><b class="${klass}">${detailText(value)}</b></div>`;
+}
+function chartEmbed(symbol){
+  const safe=String(symbol||"").replace(/[^A-Z0-9]/g,"");
+  return safe?`<iframe class="detailsChart" title="${safe} chart" loading="lazy" src="https://www.tradingview.com/widgetembed/?symbol=BINANCE%3A${encodeURIComponent(safe)}.P&interval=60&hidesidetoolbar=0&symboledit=1&saveimage=1&toolbarbg=101719&theme=dark&style=1&locale=en"></iframe>`:"";
+}
+function openDetails(title, body){
+  document.getElementById("detailsTitle").textContent=title;
+  document.getElementById("detailsBody").innerHTML=body;
+  document.getElementById("detailsModal").classList.add("open");
+}
+function closeDetails(){ document.getElementById("detailsModal").classList.remove("open"); document.getElementById("detailsBody").innerHTML=""; }
+function openMarketDetails(symbol){
+  const coin=(assetPool||[]).find(x=>x.symbol===symbol)||(tickerMap||{})[symbol]||{symbol};
+  const change=Number(coin.priceChangePercent||0);
+  const title=`${String(symbol).replace("USDT","/USDT")} market details`;
+  openDetails(title,`<p class="detailsNote">Live market data from the same server pool used by Meridian.</p><div class="detailsGrid">${detailItem("Price",tablePrice(coin.lastPrice))}${detailItem("24h change",`${change>=0?"+":""}${change.toFixed(2)}%`,change>=0?"green":"red")}${detailItem("24h volume",compactUSD(coin.quoteVolume))}${detailItem("24h high",detailNumber(coin.highPrice))}${detailItem("24h low",detailNumber(coin.lowPrice))}${detailItem("24h open",detailNumber(coin.openPrice))}</div>${chartEmbed(symbol)}`);
+}
+function openAlertDetails(id){
+  const row=activeRows[id] || (loadHistory()||[]).find(x=>x.id===id);
+  if(!row) return;
+  const symbol=row.symbol;
+  const dir=row.trkDir||((row.alertType==="support"||row.type==="breakout")?"long":"short");
+  const level=row.alertLevel??row.level;
+  const title=`${String(symbol).replace("USDT","/USDT")} alert details`;
+  openDetails(title,`<p class="detailsNote">${detailText(row.label||row.status,"Confirmed alert")} · ${detailText(row.timeframe)} · ${dir.toUpperCase()}</p><div class="detailsGrid">${detailItem("Alert price",detailNumber(row.priceAtAlert??row.price),"yellow")}${detailItem("Current price",detailNumber((tickerMap[symbol]||{}).lastPrice??row.price))}${detailItem("Reaction level",detailNumber(level))}${detailItem("RSI",row.rsi!=null?Math.round(row.rsi):"not recorded")}${detailItem("Relative volume",row.rvol!=null?`${Number(row.rvol).toFixed(2)}x`:"—")}${detailItem("Level timeframe",row.levelTf||"—")}${detailItem("1h trend",row.trend1h||"—")}${detailItem("4h trend",row.trend4h||"—")}${detailItem("Detected",row.detectedTime||new Date(row.detectedAt||row.time||Date.now()).toLocaleString())}${detailItem("Target",detailNumber(row.trkTarget),"green")}${detailItem("Stop",detailNumber(row.trkStop),"red")}${detailItem("Outcome",row.outcome||"open")}</div>${chartEmbed(symbol)}`);
+}
+function openScannerDetails(){
+  const s=serverScannerStatus||{};
+  const date=v=>v?new Date(v).toLocaleString():"—";
+  openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("5m last scan",date(s.lastRun?.["5m"]))}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
+}
+
+// The compact card intentionally keeps only the alert identity visible. All
+// levels, risk fields, trends and the in-site chart are available via Details.
+function renderActiveSignals(){
+  const box=document.getElementById("activeSignals");
+  const rows=sortRows(Object.values(activeRows).filter(matchesMarketFilter));
+  if(rows.length===0){
+    box.innerHTML=`<div class="signalCard"><div class="small">No live alerts right now. New qualified alerts will appear here.</div></div>`;
+    return;
+  }
+  box.innerHTML=rows.slice(0,9).map(r=>`
+    <div class="signalCard">
+      <div class="signalSummary">
+        <div><b class="symLink">${r.symbol}</b><span class="tfBadge">${r.timeframe}</span> ${statusCell(r)}</div>
+        <button class="detailsBtn" onclick="openAlertDetails('${r.id}')">Details</button>
+      </div>
+      <div class="signalMeta" style="margin-top:10px"><span class="yellow">Alert ${Number(r.priceAtAlert??r.price).toPrecision(6)}</span> · ${r.detectedTime||"just now"}</div>
+    </div>`).join("");
+}
+
+
+function renderRows(){
+  const tbody=document.getElementById("signalRows");
+  if(!allRows.length){ tbody.innerHTML=`<tr><td colspan="11" class="muted" style="text-align:center;padding:30px">No clean signals right now — waiting for the next closed candle that meets the standard.</td></tr>`; return; }
+  tbody.innerHTML=allRows.map(r=>`
+    <tr>
+      <td><b class="symLink">${r.symbol}</b></td>
+      <td><span class="tfBadge">${r.timeframe}</span></td>
+      <td>${statusCell(r)}</td>
+      <td class="small">${r.detectedTime}</td>
+      <td><button class="detailsBtn" onclick="openAlertDetails('${r.id}')">Details</button></td>
+    </tr>`).join("");
+}
+
+
+// History is also a shared server view: keep the list readable and put the
+// complete setup, outcome fields and chart behind the same Details button.
+function renderHistoryLog(){
+  const box=document.getElementById("historyLog");
+  const h=pruneHistory(loadHistory());
+  if(!h.length){ box.innerHTML=`<p class="small">No alerts logged yet in the last 7 days.</p>`; return; }
+  box.innerHTML=h.map(e=>{
+    const d=new Date(e.time||Date.now());
+    const dir=(e.trkDir||"").toUpperCase()||"ALERT";
+    const cls=dir==="LONG"?"green":dir==="SHORT"?"red":"yellow";
+    return `<div class="histCard"><div class="histCardTop"><div><b>${e.symbol}</b><span class="tfBadge">${e.timeframe||"—"}</span> <span class="${cls}">${dir}</span> <span class="small">${e.label||"Signal"}</span></div><button class="detailsBtn" onclick="openAlertDetails('${e.id}')">Details</button></div><div class="small">${d.toLocaleDateString()} ${d.toLocaleTimeString()} · ${e.outcome||"open"}</div></div>`;
+  }).join("");
+}
+
+
+function clearHistory(){ if(!WORKER_RUNTIME) return alert("History is shared by all devices and is managed by the server."); saveHistory([]); renderHistoryLog(); }
+setTimeout(()=>{const h=document.querySelector("#marketsView th:last-child");if(h)h.textContent="Details";renderAll();renderHistoryLog();},500);
+</script>
+  
