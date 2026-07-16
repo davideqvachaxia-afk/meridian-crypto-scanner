@@ -42,7 +42,11 @@ export class ScannerWorker {
       this.browser.on("disconnected", () => { if (this.state === "running") this.state = "error"; });
       await this.page.goto(this.baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
       await this.page.waitForFunction(() => typeof startScan === "function", null, { timeout: 30000 });
-      await this.page.evaluate(() => { void startScan(); });
+      // Do not detach this promise: a failed priming phase used to leave the
+      // worker marked as online while no timeframe loop had actually started.
+      // Waiting here lets the service restart cleanly and guarantees that the
+      // first four scan timestamps exist before we publish `running`.
+      await this.page.evaluate(async () => { await startScan(); });
       this.state = "running";
       this.store.setMeta("state", "running");
       this.timer = setInterval(() => void this.collect(), 5000);
@@ -58,15 +62,27 @@ export class ScannerWorker {
 
   async collect() {
     try {
-      const snapshot = await this.page.evaluate(() => ({
-        active: Object.values(activeRows || {}),
-        history: typeof loadHistory === "function" ? loadHistory() : [],
+      const snapshot = await this.page.evaluate(() => {
+        // Older alerts were created before RSI was persisted. Enrich them from
+        // the server worker's current closed-candle cache before syncing them
+        // to SQLite, so Details has an RSI whenever that candle data exists.
+        const withRsi = (row) => {
+          if (!row || row.rsi != null) return row;
+          const candles = candleCache?.[row.symbol]?.[row.timeframe];
+          const value = candles?.length ? rsiAt(candles, candles.length - 2, 14) : null;
+          return value == null ? row : { ...row, rsi: value };
+        };
+        const timeframes = typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : ["5m", "15m", "1h", "4h"];
+        return {
+        active: Object.values(activeRows || {}).map(withRsi),
+        history: (typeof loadHistory === "function" ? loadHistory() : []).map(withRsi),
         rejections: typeof loadRejections === "function" ? loadRejections() : [],
         poolSize: Array.isArray(assetPool) ? assetPool.length : 0,
-        lastRun: Object.fromEntries((typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : []).map(tf => [tf, engineState?.[tf]?.lastRun ? new Date(engineState[tf].lastRun).toISOString() : null])),
+        lastRun: Object.fromEntries(timeframes.map(tf => [tf, engineState?.[tf]?.lastRun ? new Date(engineState[tf].lastRun).toISOString() : null])),
         rateLimited: Boolean(rateLimited), state: scanning ? "running" : "initializing",
         market: { assetPool: Array.isArray(assetPool) ? assetPool : [], tickers: typeof tickerMap === "object" ? tickerMap : {} }
-      }));
+        };
+      });
       this.store.syncSnapshot(snapshot);
       const rows = snapshot.active;
       for (const row of rows) if (row?.id && !this.seen.has(row.id)) {
