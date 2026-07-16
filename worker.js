@@ -20,7 +20,16 @@ export class ScannerWorker {
     if (this.state === "running" || this.state === "starting") return this.status();
     this.state = "starting";
     try {
-      this.browser = await chromium.launch({ headless: process.env.HEADLESS !== "false", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+      this.browser = await chromium.launch({
+        headless: process.env.HEADLESS !== "false",
+        args: [
+          "--no-sandbox",
+          "--disable-dev-shm-usage",
+          "--disable-gpu",
+          "--disable-extensions",
+          "--disable-background-networking"
+        ]
+      });
       this.page = await this.browser.newPage();
       // Restore persisted server state before the engine bootstraps. The worker is
       // the only process allowed to use these browser-local keys; user browsers
@@ -64,7 +73,16 @@ export class ScannerWorker {
         this.seen.add(row.id);
         await this.onAlert(row);
       }
-    } catch (error) { this.lastError = error.message; this.store.recordError("worker-collect", error); }
+    } catch (error) {
+      const message = error?.message || String(error);
+      this.lastError = message;
+      this.store.recordError("worker-collect", error);
+      // A crashed Playwright target cannot recover in-place. Let the service
+      // loop close it and create a fresh server-owned browser automatically.
+      if (/Target crashed|Target page, context or browser has been closed|Browser has been closed/i.test(message) || !this.page || this.page.isClosed()) {
+        this.state = "error";
+      }
+    }
   }
 
   async stop() {
