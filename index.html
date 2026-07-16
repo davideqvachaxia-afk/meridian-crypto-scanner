@@ -3161,3 +3161,94 @@ function clearHistory(){ if(!WORKER_RUNTIME) return alert("History is shared by 
 setTimeout(()=>{const h=document.querySelector("#marketsView th:last-child");if(h)h.textContent="Details";renderAll();renderHistoryLog();},500);
 </script>
   
+
+<script>
+function renderHistoryLog(){
+  const box=document.getElementById("historyLog");
+  const h=pruneHistory(loadHistory());
+  if(!h.length){ box.innerHTML=`<p class="small">No alerts logged yet in the last 7 days.</p>`; return; }
+  // win-rate summary
+  const g=winRateSummary();
+  let summary="";
+  const keys=Object.keys(g);
+  if(keys.length){
+    summary=`<div class="infoBox" style="margin-bottom:14px"><b>Win rate</b> (closed outcomes) — `+
+      keys.map(k=>{const w=g[k].w,l=g[k].l,tot=w+l;const pct=tot?Math.round(w/tot*100):0;
+        return `${k}: <b class="${pct>=50?'green':'red'}">${pct}%</b> <span class="muted">(${w}W/${l}L)</span>`;
+      }).join(" · ")+`</div>`;
+  }
+  box.innerHTML=summary+h.map(e=>{
+    const px=e.priceAtAlert!=null?Number(e.priceAtAlert).toPrecision(6):(e.price!=null?Number(e.price).toPrecision(6):"—");
+    const lvl=e.level!=null?Number(e.level).toPrecision(6):"—";
+    const rv=e.rvol!=null?Number(e.rvol).toFixed(2):"—";
+    const d=new Date(e.time);
+    const isLong = e.trkDir==="long";
+    const dirCol = isLong?"#4ade80":"#f87171";
+    const dirTxt = isLong?"LONG":e.trkDir==="short"?"SHORT":"—";
+    const ltf = e.levelTf?`<span class="qualityBadge" style="background:#0c2a4d;color:#7cc4ff">${e.levelTf} lvl</span>`:"";
+    const key = e.keyLabel?`<span class="qualityBadge q-mid">★ ${e.keyLabel}</span>`:"";
+    const rsiTxt = e.rsi!=null?`RSI ${Math.round(e.rsi)}`:"";
+
+    // Outcome: compute the realised result % for closed trades; live % for open.
+    let resultChip="", moveLine="";
+    const entry=Number(e.priceAtAlert);
+    if(e.outcome==="win"||e.outcome==="loss"){
+      const exit=Number(e.closePrice);
+      let movePct=null;
+      if(isFinite(entry)&&isFinite(exit)&&entry>0) movePct=isLong?(exit-entry)/entry*100:(entry-exit)/entry*100;
+      const win=e.outcome==="win";
+      const col=win?"#0f2a1c":"#3a1414", bd=win?"#1f5f3a":"#5f1f1f", tx=win?"#7fdca0":"#f2a0a0";
+      resultChip=`<span class="statusBadge" style="background:${col};border:1px solid ${bd};color:${tx};font-weight:600">${win?"✓ WIN":"✗ LOSS"}${movePct!=null?` ${movePct>=0?"+":""}${movePct.toFixed(1)}%`:""}</span>`;
+    } else if(e.outcome==="expired"){
+      resultChip=`<span class="statusBadge" style="background:#1a1a20;border:1px solid #333;color:#999">expired</span>`;
+    } else {
+      // open — show live progress
+      const cur=Number((tickerMap[e.symbol]&&tickerMap[e.symbol].lastPrice)||0);
+      resultChip=`<span class="statusBadge" style="background:#2a2410;border:1px solid #5f4f1f;color:#e0c46a">● open</span>`;
+      if(cur&&isFinite(entry)&&entry>0){
+        const movePct=isLong?(cur-entry)/entry*100:(entry-cur)/entry*100;
+        const col=movePct>=0?"#7fb08a":"#c77b7b";
+        moveLine=`<span class="muted">now ${cur.toPrecision(6)} · </span><span style="color:${col}">${movePct>=0?"+":""}${movePct.toFixed(2)}%</span>`;
+      }
+    }
+
+    const tgt=e.trkTarget!=null?Number(e.trkTarget).toPrecision(6):"—";
+    const stp=e.trkStop!=null?Number(e.trkStop).toPrecision(6):"—";
+    const trends=`${e.trend1h?`1h ${e.trend1h}`:""}${e.trend4h?` · 4h ${e.trend4h}`:""}`;
+    const gl = (typeof gateLine==="function")?gateLine(e):"";
+
+    return `<div class="histCard">
+      <div class="histCardTop">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <b style="font-size:14px">${e.symbol}</b>
+          <span class="tfBadge">${e.timeframe}</span>
+          <span style="color:${dirCol};font-weight:600;font-size:12px">${dirTxt}</span>
+          ${badgeForHistoryEntry(e)} ${ltf} ${key}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">${resultChip}<button class="detailsBtn" onclick="openAlertDetails('${e.id}')">Details</button></div>
+      </div>
+      <div class="histCardBody">
+        <div class="histCol">
+          <span class="histLbl">entry</span><span class="yellow">${px}</span>
+          <span class="histLbl">level</span><span>${lvl}</span>
+        </div>
+        <div class="histCol">
+          <span class="histLbl">🎯 target</span><span style="color:#7fb08a">${tgt}</span>
+          <span class="histLbl">🛑 stop</span><span style="color:#c77b7b">${stp}</span>
+        </div>
+        <div class="histCol">
+          <span class="histLbl">RVOL</span><span>${rv}${rsiTxt?` · ${rsiTxt}`:""}</span>
+          <span class="histLbl">trend</span><span class="muted">${trends||"—"}</span>
+        </div>
+      </div>
+      ${moveLine?`<div class="histCardMove">${moveLine}</div>`:""}
+      <div class="histCardFoot">
+        <span class="muted small">${gl}</span>
+        <span class="muted small">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+</script>
+  
