@@ -601,6 +601,7 @@ function clearRejections(){ saveRejections([]); renderRejections(); }
 // backtest so they can never drift apart. Change here = changes everywhere.
 const TARGET_PCT = 0.025;  // +2.5% take-profit (realistic, reachable)
 const STOP_PCT   = 0.035;  // -3.5% stop-loss (room to breathe past noise)
+const BREAKEVEN_TRIGGER_PCT = 0.018; // protect the position at entry after +1.80%
 
 /* =========================================================================
    EXPECTANCY — the only number that decides whether a system makes money.
@@ -884,41 +885,58 @@ function clearActiveAlerts(){
 function trackOutcomes(){
   const h=loadHistory();
   let changed=false;
+  const now=Date.now();
+  const kept=[];
   h.forEach(e=>{
-    if(e.outcome && e.outcome!=="open") return;
-    if(!e.trkDir||e.trkTarget==null||e.trkStop==null) return;
-    const t=tickerMap[e.symbol];
-    if(!t) return;
-    const px=Number(t.lastPrice);
-    if(!isFinite(px)) return;
-    if(e.trkDir==="long"){
-      if(px>=e.trkTarget){ e.outcome="win"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
-      else if(px<=e.trkStop){ e.outcome="loss"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
-    }else{ // short
-      if(px<=e.trkTarget){ e.outcome="win"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
-      else if(px>=e.trkStop){ e.outcome="loss"; e.closedAt=Date.now(); e.closePrice=px; changed=true; }
+    // Expired rows are removed from the shared history rather than displayed.
+    if(e.outcome==="expired"){ changed=true; delete activeRows[e.id]; return; }
+    if(!e.outcome || e.outcome==="open"){
+      if(e.trkDir&&e.trkTarget!=null&&e.trkStop!=null){
+        const t=tickerMap[e.symbol];
+        const px=t?Number(t.lastPrice):NaN;
+        const entry=Number(e.priceAtAlert);
+        if(isFinite(px)&&isFinite(entry)&&entry>0){
+          // At +1.80%, move the protective stop to entry. Target remains a WIN;
+          // only a return to entry after protection is classified BREAKEVEN.
+          const profitPct=e.trkDir==="short"?(entry-px)/entry:(px-entry)/entry;
+          if(!e.breakevenArmed && profitPct>=BREAKEVEN_TRIGGER_PCT){
+            e.breakevenArmed=true;
+            e.breakevenAt=now;
+            e.breakevenTriggerPrice=px;
+            e.trkStop=entry;
+            changed=true;
+          }
+          if(e.trkDir==="long"){
+            if(px>=e.trkTarget){ e.outcome="win"; e.closedAt=now; e.closePrice=px; changed=true; }
+            else if(px<=e.trkStop){ e.outcome=e.breakevenArmed?"breakeven":"loss"; e.closedAt=now; e.closePrice=e.breakevenArmed?entry:px; changed=true; }
+          }else{ // short
+            if(px<=e.trkTarget){ e.outcome="win"; e.closedAt=now; e.closePrice=px; changed=true; }
+            else if(px>=e.trkStop){ e.outcome=e.breakevenArmed?"breakeven":"loss"; e.closedAt=now; e.closePrice=e.breakevenArmed?entry:px; changed=true; }
+          }
+        }
+      }
+      if((!e.outcome||e.outcome==="open") && now-e.time>18*60*60*1000){
+        changed=true; delete activeRows[e.id]; return;
+      }
     }
-    // give up tracking after 12h -> mark expired (neither hit)
-    if((!e.outcome||e.outcome==="open") && Date.now()-e.time>18*60*60*1000){
-      e.outcome="expired"; changed=true;
-    }
+    kept.push(e);
   });
-  if(changed){ saveHistory(h); sweepExpiredActive(); renderActiveSignals(); renderHistoryLog(); if(currentView==="edge") renderEdgePanel(); }
+  if(changed){ saveHistory(kept); sweepExpiredActive(); renderActiveSignals(); renderHistoryLog(); if(currentView==="edge") renderEdgePanel(); }
 }
 // Win-rate summary by signal type, from closed outcomes only.
 function winRateSummary(){
   const h=loadHistory();
   const g={};
   h.forEach(e=>{
-    if(e.outcome!=="win"&&e.outcome!=="loss") return;
+    if(e.outcome!=="win"&&e.outcome!=="loss"&&e.outcome!=="breakeven") return;
     const k=e.label||e.type||"?";
-    g[k]=g[k]||{w:0,l:0};
-    if(e.outcome==="win") g[k].w++; else g[k].l++;
+    g[k]=g[k]||{w:0,l:0,be:0};
+    if(e.outcome==="win") g[k].w++; else if(e.outcome==="loss") g[k].l++; else g[k].be++;
   });
   return g;
 }
 function exportHistoryCSV(){
-  const h=pruneHistory(loadHistory());
+  const h=pruneHistory(loadHistory()).filter(e=>e.outcome!=="expired");
   if(!h.length){ alert("No history to export yet."); return; }
   const cols=["time_iso","symbol","timeframe","type","priceAtAlert","level","rvol","trend1h","trend4h","gatedBy","btcCorr","marketBias","levelTf","keyLabel","rsi","tpReached","outcome","closePrice"];
   const rows=h.map(e=>[
@@ -2773,12 +2791,12 @@ function outcomeBadge(e){
   const o=e.outcome;
   if(o==="win")  return `<span class="qualityBadge q-high">✓ WIN</span>`;
   if(o==="loss") return `<span class="qualityBadge q-low">✗ LOSS</span>`;
-  if(o==="expired") return `<span class="qualityBadge" style="background:#1e293b;color:#94a3b8">– expired</span>`;
+  if(o==="breakeven") return `<span class="qualityBadge" style="background:#12334a;color:#7dd3fc">BE BREAKEVEN</span>`;
   return `<span class="qualityBadge" style="background:#3b2f06;color:#facc15">… open</span>`;
 }
 function renderHistoryLog(){
   const box=document.getElementById("historyLog");
-  const h=pruneHistory(loadHistory());
+  const h=pruneHistory(loadHistory()).filter(e=>e.outcome!=="expired");
   if(!h.length){ box.innerHTML=`<p class="small">No alerts logged yet in the last 7 days.</p>`; return; }
   // win-rate summary
   const g=winRateSummary();
@@ -2786,8 +2804,8 @@ function renderHistoryLog(){
   const keys=Object.keys(g);
   if(keys.length){
     summary=`<div class="infoBox" style="margin-bottom:14px"><b>Win rate</b> (closed outcomes) — `+
-      keys.map(k=>{const w=g[k].w,l=g[k].l,tot=w+l;const pct=tot?Math.round(w/tot*100):0;
-        return `${k}: <b class="${pct>=50?'green':'red'}">${pct}%</b> <span class="muted">(${w}W/${l}L)</span>`;
+      keys.map(k=>{const w=g[k].w,l=g[k].l,be=g[k].be||0,tot=w+l;const pct=tot?Math.round(w/tot*100):0;
+        return `${k}: <b class="${pct>=50?'green':'red'}">${pct}%</b> <span class="muted">(${w}W/${l}L/${be}BE)</span>`;
       }).join(" · ")+`</div>`;
   }
   box.innerHTML=summary+h.map(e=>{
@@ -2812,8 +2830,8 @@ function renderHistoryLog(){
       const win=e.outcome==="win";
       const col=win?"#0f2a1c":"#3a1414", bd=win?"#1f5f3a":"#5f1f1f", tx=win?"#7fdca0":"#f2a0a0";
       resultChip=`<span class="statusBadge" style="background:${col};border:1px solid ${bd};color:${tx};font-weight:600">${win?"✓ WIN":"✗ LOSS"}${movePct!=null?` ${movePct>=0?"+":""}${movePct.toFixed(1)}%`:""}</span>`;
-    } else if(e.outcome==="expired"){
-      resultChip=`<span class="statusBadge" style="background:#1a1a20;border:1px solid #333;color:#999">expired</span>`;
+    } else if(e.outcome==="breakeven"){
+      resultChip=`<span class="statusBadge" style="background:#12334a;border:1px solid #25658a;color:#7dd3fc;font-weight:600">BE BREAKEVEN · +1.80% protected</span>`;
     } else {
       // open — show live progress
       const cur=Number((tickerMap[e.symbol]&&tickerMap[e.symbol].lastPrice)||0);
@@ -3250,4 +3268,3 @@ void initializeAuth();
 </script>
 </body>
 </html>
-  
