@@ -79,7 +79,9 @@ export class ScannerWorker {
         const timeframes = typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : ["5m", "15m", "1h", "4h"];
         return {
         active: Object.values(activeRows || {}).map(withRsi),
-        history: (typeof loadHistory === "function" ? loadHistory() : []).map(withRsi),
+        history: (typeof loadHistory === "function" ? loadHistory() : [])
+          .filter(row => row?.outcome !== "expired")
+          .map(withRsi),
         rejections: typeof loadRejections === "function" ? loadRejections() : [],
         poolSize: Array.isArray(assetPool) ? assetPool.length : 0,
         lastRun: Object.fromEntries(timeframes.map(tf => [tf, engineState?.[tf]?.lastRun ? new Date(engineState[tf].lastRun).toISOString() : null])),
