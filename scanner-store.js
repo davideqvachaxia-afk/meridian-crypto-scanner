@@ -89,7 +89,12 @@ export class ScannerStore {
     if (snapshot.market) this.setMeta("market", snapshot.market);
   }
   active() { return this.db.prepare("SELECT payload FROM active_alerts ORDER BY updated_at DESC").all().map(r => JSON.parse(r.payload)); }
-  history(limit = 500) { return this.db.prepare("SELECT payload FROM alert_history ORDER BY created_at DESC LIMIT ?").all(limit).map(r => JSON.parse(r.payload)); }
+  history(limit = 500) {
+    return this.db.prepare("SELECT payload FROM alert_history ORDER BY created_at DESC LIMIT ?").all(limit)
+      .map(r => JSON.parse(r.payload))
+      .filter(row => row?.outcome !== "expired");
+  }
   rejections(limit = 500) { return this.db.prepare("SELECT payload FROM rejections ORDER BY created_at DESC LIMIT ?").all(limit).map(r => JSON.parse(r.payload)); }
   market() { return this.getMeta("market", { assetPool: [], tickers: {} }); }
 }
+  
