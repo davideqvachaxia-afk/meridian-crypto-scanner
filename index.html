@@ -3644,8 +3644,18 @@ async function syncServerScannerState(){
       fetch("/api/scanner/status"),fetch("/api/alerts/active"),fetch("/api/alerts/history"),fetch("/api/scanner/rejections"),fetch("/api/markets/overview")
     ]);
     serverScannerStatus=await statusRes.json();
-    const active=(await activeRes.json()).alerts||[];
-    serverHistory=(await historyRes.json()).alerts||[];
+    // Timestamps are stored by the worker as UTC epoch/ISO values.  Format
+    // them only in the visitor's browser so every country sees its own zone.
+    const viewerTime=(row)=>{
+      const stamp=row?.detectedAt ?? row?.time;
+      const date=new Date(stamp);
+      return Number.isFinite(date.getTime())
+        ? date.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"medium"})
+        : "--";
+    };
+    const localize=(row)=>({ ...row, detectedTime:viewerTime(row) });
+    const active=((await activeRes.json()).alerts||[]).map(localize);
+    serverHistory=((await historyRes.json()).alerts||[]).map(localize);
     serverRejections=(await rejectRes.json()).rejections||[];
     const market=await marketRes.json();
     assetPool=market.assetPool||[];
