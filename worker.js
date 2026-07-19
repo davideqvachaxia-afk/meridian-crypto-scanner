@@ -11,6 +11,7 @@ export class ScannerWorker {
     this.page = null;
     this.timer = null;
     this.seen = new Set();
+    this.runtimeErrorsSeen = new Set();
     this.lastError = null;
   }
 
@@ -20,6 +21,10 @@ export class ScannerWorker {
     if (this.state === "running" || this.state === "starting") return this.status();
     this.state = "starting";
     try {
+      // Existing open records were already delivered before this worker restart.
+      // Seed the notification registry before the first snapshot so a restart
+      // can never resend old Telegram alerts as if they were new.
+      this.seen = new Set(this.store.active().map(row => row?.id).filter(Boolean));
       this.browser = await chromium.launch({
         headless: process.env.HEADLESS !== "false",
         args: [
@@ -47,7 +52,9 @@ export class ScannerWorker {
       // long enough to crash the target. A rejected boot is retained on the
       // page and surfaced by collect() as a scanner error.
       await this.page.evaluate(() => {
-        void startScan().catch((error) => {
+        void startScan().then(() => {
+          if (typeof syncLivePriceStream === "function") syncLivePriceStream();
+        }).catch((error) => {
           window.__meridianScannerBootError = String(error?.message || error);
         });
       });
@@ -73,7 +80,7 @@ export class ScannerWorker {
         const withRsi = (row) => {
           if (!row || row.rsi != null) return row;
           const candles = candleCache?.[row.symbol]?.[row.timeframe];
-          const value = candles?.length ? rsiAt(candles, candles.length - 2, 14) : null;
+          const value = candles?.length ? (typeof liveWilderRSI === "function" ? liveWilderRSI(candles, candles.length - 2, 14) : rsiAt(candles, candles.length - 2, 14)) : null;
           return value == null ? row : { ...row, rsi: value };
         };
         const timeframes = typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : ["5m", "15m", "1h", "4h"];
@@ -83,6 +90,7 @@ export class ScannerWorker {
           .filter(row => row?.outcome !== "expired")
           .map(withRsi),
         rejections: typeof loadRejections === "function" ? loadRejections() : [],
+        runtimeErrors: typeof liveRuntimeErrors !== "undefined" && Array.isArray(liveRuntimeErrors) ? liveRuntimeErrors.slice(0, 40) : [],
         poolSize: Array.isArray(assetPool) ? assetPool.length : 0,
         lastRun: Object.fromEntries(timeframes.map(tf => [tf, engineState?.[tf]?.lastRun ? new Date(engineState[tf].lastRun).toISOString() : null])),
         bootError: window.__meridianScannerBootError || null,
@@ -92,6 +100,13 @@ export class ScannerWorker {
       });
       if (snapshot.bootError) throw new Error(`Scanner boot failed: ${snapshot.bootError}`);
       this.store.syncSnapshot(snapshot);
+      for (const item of snapshot.runtimeErrors || []) {
+        const id = `${item.time || 0}:${item.source || "runtime"}:${item.message || ""}`;
+        if (this.runtimeErrorsSeen.has(id)) continue;
+        this.runtimeErrorsSeen.add(id);
+        if (this.runtimeErrorsSeen.size > 100) this.runtimeErrorsSeen.clear();
+        this.store.recordError(`page-${item.source || "runtime"}`, item.message || "unknown page runtime error");
+      }
       const rows = snapshot.active;
       for (const row of rows) if (row?.id && !this.seen.has(row.id)) {
         this.seen.add(row.id);
@@ -119,4 +134,3 @@ export class ScannerWorker {
     this.state = "stopped";
   }
 }
-  
