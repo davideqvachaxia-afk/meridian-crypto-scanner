@@ -572,6 +572,21 @@ const COOLDOWN_MS=20*60*1000;   // same level won't re-alert for 20 min
 // exactly which filter is killing how many, and decide from evidence.
 const REJECT_KEY="scannerRejections_fut";
 const REJECT_MAX=500;
+// Browser-side scanner failures are collected by the server-owned Playwright
+// worker and persisted through ScannerStore. Keep this buffer small and
+// deduplicate repeated transient messages before each snapshot.
+const liveRuntimeErrors=[];
+const liveRuntimeErrorSeen=new Map();
+function reportLiveRuntimeError(source,error){
+  if(BACKTEST_MODE) return;
+  const message=String(error?.message||error||"unknown live scanner error").slice(0,1000);
+  const key=`${source}:${message}`, now=Date.now();
+  if(now-(liveRuntimeErrorSeen.get(key)||0)<60000) return;
+  liveRuntimeErrorSeen.set(key,now);
+  liveRuntimeErrors.unshift({source,message,time:now});
+  if(liveRuntimeErrors.length>40) liveRuntimeErrors.length=40;
+  console.warn(`[Meridian ${source}]`,message);
+}
 function loadRejections(){
   if(!WORKER_RUNTIME) return serverRejections;
   try{ const r=localStorage.getItem(REJECT_KEY); if(!r) return []; const p=JSON.parse(r); return Array.isArray(p)?p:[]; }
@@ -591,7 +606,18 @@ function logRejection(symbol,tf,signal,filter,reason){
     price: signal.price!=null?Number(signal.price):null,
     trend4h: signal.trend4h||null,
     btcCorr: signal.btcCorr!=null?Number(signal.btcCorr.toFixed(2)):null,
-    rvol: signal.rvol!=null?Number(signal.rvol):null
+    rvol: signal.rvol!=null?Number(signal.rvol):null,
+    code: String(filter||"LIVE_REJECTION").replace(/[^A-Z0-9]+/gi,"_").replace(/^_|_$/g,"").toUpperCase(),
+    diagnostics:{
+      atr:Number.isFinite(Number(signal.liveAtr))?Number(signal.liveAtr):null,
+      entryDriftAtr:Number.isFinite(Number(signal.entryDriftAtr))?Number(signal.entryDriftAtr):null,
+      riskAtr:Number.isFinite(Number(signal.riskAtr))?Number(signal.riskAtr):null,
+      grossRR:Number.isFinite(Number(signal.grossRR))?Number(signal.grossRR):null,
+      netRR:Number.isFinite(Number(signal.netRR))?Number(signal.netRR):null,
+      spreadPct:Number.isFinite(Number(signal.spreadPct))?Number(signal.spreadPct):null,
+      opposingLevel:Number.isFinite(Number(signal.opposingLevel))?Number(signal.opposingLevel):null,
+      touchCount:Number.isFinite(Number(signal.alertTouches))?Number(signal.alertTouches):null
+    }
   });
   saveRejections(a);
 }
@@ -622,6 +648,15 @@ const LIVE_RISK_CONFIG = Object.freeze({
   minReactionRangeAtr: 0.40,
   maxZoneCrossAtr: 0.75,
   maxSpreadPct: 0.008,
+  minIndependentTouchBars: 15,
+  maxIndependentTouchBars: 30,
+  maximumLevelAgeBars: { "5m":900, "15m":600, "1h":420, "4h":300 },
+  maximumGapAtr: 4.0,
+  minimumHistoryCandles: 80,
+  rsiSupportCeiling: 45,
+  rsiResistanceFloor: 55,
+  rsiNoChaseCeiling: 62,
+  rsiNoChaseFloor: 38,
   maxHoldingBars: { "5m":48, "15m":32, "1h":24, "4h":18 }
 });
 
@@ -641,26 +676,24 @@ const LIVE_RISK_CONFIG = Object.freeze({
    E > 0 -> the system makes money over many trades.
    E < 0 -> it bleeds, no matter how good the win-rate feels.
    ========================================================================= */
-function breakEvenWinRate(){
-  return STOP_PCT / (TARGET_PCT + STOP_PCT);   // fraction 0..1
+function breakEvenWinRate(entries=[]){
+  const plans=entries.map(e=>Number(e.plannedNetRR??e.netRR)).filter(v=>Number.isFinite(v)&&v>0);
+  if(!plans.length) return null;
+  const rr=plans.reduce((sum,v)=>sum+v,0)/plans.length;
+  return 1/(1+rr); // derived from live structural plans, never fixed TP/SL
 }
 
 // Realised expectancy from actual closed trades (uses real exit prices, so it
 // captures partial moves and slippage in the recorded closePrice).
 function expectancyStats(entries){
-  const closed=entries.filter(e=>e.outcome==="win"||e.outcome==="loss");
+  const closed=entries.filter(e=>["win","loss","breakeven"].includes(e.outcome));
   if(!closed.length) return null;
 
   const rets=closed.map(e=>{
-    const entry=Number(e.priceAtAlert);
-    const exit =Number(e.closePrice);
-    if(!isFinite(entry)||!isFinite(exit)||entry<=0){
-      // fall back to the nominal target/stop when an exit price is missing
-      return e.outcome==="win" ? TARGET_PCT*100 : -STOP_PCT*100;
-    }
-    const move = e.trkDir==="short" ? (entry-exit)/entry : (exit-entry)/entry;
-    return move*100;                                  // signed % per trade
-  });
+    const net=Number(e.realizedNetPct);
+    return Number.isFinite(net)?net:null;
+  }).filter(Number.isFinite);
+  if(!rets.length) return null; // legacy records are not fabricated
 
   const wins  = rets.filter(r=>r>0);
   const losses= rets.filter(r=>r<=0);
@@ -682,9 +715,29 @@ function expectancyStats(entries){
 
   return {
     n, winRate, avgWin, avgLoss, E, pf, kelly,
-    breakEven: breakEvenWinRate(),
-    edge: winRate - breakEvenWinRate()          // how far above/below break-even
+    breakEven: breakEvenWinRate(closed),
+    edge: breakEvenWinRate(closed)==null?null:winRate-breakEvenWinRate(closed)
   };
+}
+
+// Live edge is derived from immutable per-trade results.  It intentionally
+// never substitutes the legacy backtest target/stop values.
+function liveStatistics(entries){
+  const resolved=entries.filter(e=>["win","loss","breakeven"].includes(e.outcome));
+  const opens=entries.filter(e=>!e.outcome||e.outcome==="open");
+  const wins=resolved.filter(e=>e.outcome==="win"), losses=resolved.filter(e=>e.outcome==="loss"), bes=resolved.filter(e=>e.outcome==="breakeven");
+  const finite=(rows,key)=>rows.map(r=>Number(r[key])).filter(Number.isFinite);
+  const avg=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
+  const realizedR=finite(resolved,"realizedR"), planned=finite(entries,"plannedNetRR");
+  let equity=0, peak=0, drawdown=0, lossRun=0, maxLossRun=0;
+  for(const row of [...resolved].sort((a,b)=>Number(a.closedAt||a.time||0)-Number(b.closedAt||b.time||0))){
+    const r=Number(row.realizedR); if(!Number.isFinite(r)) continue;
+    equity+=r; peak=Math.max(peak,equity); drawdown=Math.min(drawdown,equity-peak);
+    if(row.outcome==="loss"){ lossRun++; maxLossRun=Math.max(maxLossRun,lossRun); } else lossRun=0;
+  }
+  return {total:entries.length,open:opens.length,resolved:resolved.length,wins:wins.length,losses:losses.length,breakevens:bes.length,
+    avgPlannedNetRR:avg(planned),avgRealizedR:avg(realizedR),maxMfeR:Math.max(0,...finite(entries,"mfeR")),
+    maxMaeR:Math.min(0,...finite(entries,"maeR")),maxLossRun,drawdownR:drawdown};
 }
 
 // Statistical confidence: with n trades, how wide is the true win-rate likely
@@ -710,7 +763,7 @@ function winRateInterval(wins,n){
 function segmentEdge(entries, keyFn, label){
   const groups={};
   entries.forEach(e=>{
-    if(e.outcome!=="win"&&e.outcome!=="loss") return;
+    if(!["win","loss","breakeven"].includes(e.outcome)) return;
     const k=keyFn(e);
     if(k==null||k==="") return;
     (groups[k]=groups[k]||[]).push(e);
@@ -747,10 +800,15 @@ function allSegments(){
 }
 
 // Position sizing: how much to risk so a losing streak doesn't kill the account.
-function positionSize(accountUSD, riskPct){
+let positionSizingAlertId=null;
+function positionSize(accountUSD, riskPct, alert){
   const riskUSD  = accountUSD * (riskPct/100);
-  const notional = riskUSD / STOP_PCT;   // stop is STOP_PCT of entry
-  return { riskUSD, notional, leverage: notional/accountUSD };
+  const entry=Number(alert?.priceAtAlert??alert?.entry);
+  const stop=Number(alert?.initialStop??alert?.trkStop);
+  const stopPct=Math.abs(entry-stop)/entry;
+  if(!(entry>0)||!(stopPct>0)) return null;
+  const notional = riskUSD / stopPct;
+  return { riskUSD, notional, leverage: notional/accountUSD, stopPct };
 }
 
 /* =========================================================================
@@ -764,9 +822,12 @@ function renderEdgePanel(){
   if(!box) return;
   const h=loadHistory();
   const st=expectancyStats(h);
-  const be=breakEvenWinRate();
+  const be=breakEvenWinRate(h);
+  const live=liveStatistics(h);
 
   if(!st){
+    box.innerHTML=`<div class="infoBox"><b>Expectancy</b><br><span class="muted">No resolved live trades with complete recorded results yet. Meridian derives live expectancy only from each alert's own structural TP, SL and estimated costs.</span></div>`;
+    return;
     box.innerHTML=`<div class="infoBox">
       <b>Expectancy</b><br>
       <span class="muted">No closed trades yet. Break-even win-rate at the current
@@ -782,11 +843,11 @@ function renderEdgePanel(){
   const enough = st.n>=30;
 
   // The headline: is the true win-rate provably above break-even?
-  const provenAbove = ci && ci.lo > be;
-  const provenBelow = ci && ci.hi < be;
+  const provenAbove = be!=null && ci && ci.lo > be;
+  const provenBelow = be!=null && ci && ci.hi < be;
   let verdict, vcol;
   if(!enough){ verdict=`Not enough data — ${st.n}/30 trades`; vcol="#8a8780"; }
-  else if(provenAbove){ verdict="Edge confirmed (95% confidence)"; vcol="#7fb08a"; }
+  else if(provenAbove){ verdict="Early positive evidence — larger sample required"; vcol="#7fb08a"; }
   else if(provenBelow){ verdict="No edge — losing system (95% confidence)"; vcol="#c77b7b"; }
   else { verdict="Inconclusive — true win-rate straddles break-even"; vcol="#c9a86a"; }
 
@@ -803,11 +864,14 @@ function renderEdgePanel(){
              <span class="muted">${profitable?"— profitable over many trades":"— bleeding money"}</span></div>
         <div>Win rate &nbsp;<b>${pct(st.winRate)}</b>
              ${ci?`<span class="muted">(95% CI ${pct(ci.lo)}–${pct(ci.hi)})</span>`:""}</div>
-        <div>Break-even needed &nbsp;<b class="yellow">${pct(be)}</b>
+        <div>Break-even needed &nbsp;<b class="yellow">${be==null?"N/A":pct(be)}</b>
              <span class="muted">— you are ${st.edge>=0?"above":"below"} it by ${pct(Math.abs(st.edge))}</span></div>
         <div>Avg win <b style="color:#7fb08a">+${st.avgWin.toFixed(2)}%</b> &nbsp;·&nbsp;
              Avg loss <b style="color:#c77b7b">−${st.avgLoss.toFixed(2)}%</b> &nbsp;·&nbsp;
              Profit factor <b>${st.pf===Infinity?"∞":st.pf.toFixed(2)}</b></div>
+        <div>Open <b>${live.open}</b> · Wins <b class="green">${live.wins}</b> · Losses <b class="red">${live.losses}</b> · BE <b class="blue">${live.breakevens}</b></div>
+        <div>Avg planned net R:R <b>${live.avgPlannedNetRR==null?"N/A":live.avgPlannedNetRR.toFixed(2)+"R"}</b> · Avg realized <b>${live.avgRealizedR==null?"N/A":live.avgRealizedR.toFixed(2)+"R"}</b></div>
+        <div>Max MFE <b class="green">${live.maxMfeR.toFixed(2)}R</b> · Max MAE <b class="red">${live.maxMaeR.toFixed(2)}R</b> · Max loss run <b>${live.maxLossRun}</b> · Drawdown <b class="red">${live.drawdownR.toFixed(2)}R</b></div>
         <div>Closed trades <b>${st.n}</b>
              <span class="muted">${enough?"":"— need 30+ before trusting any of this"}</span></div>
       </div>
@@ -858,12 +922,15 @@ function renderSizer(){
   const acct=Number(document.getElementById("acctSize")?.value)||0;
   const risk=Number(document.getElementById("riskPct")?.value)||0;
   if(acct<=0||risk<=0){ box.innerHTML=`<span class="muted small">Enter an account size and risk %.</span>`; return; }
-  const p=positionSize(acct,risk);
+  const selected=positionSizingAlertId&&(activeRows[positionSizingAlertId]||(loadHistory()||[]).find(e=>e.id===positionSizingAlertId));
+  if(!selected){ box.innerHTML=`<span class="muted small">Open Details on a live alert and choose it for position sizing. Meridian will use that alert's real initial stop.</span>`; return; }
+  const p=positionSize(acct,risk,selected);
+  if(!p){ box.innerHTML=`<span class="muted small">Selected alert has no valid structural stop yet.</span>`; return; }
   const ruinTrades=Math.floor(100/risk);   // consecutive losses to lose it all
   box.innerHTML=`<div style="font-family:var(--mono);font-size:13px;line-height:1.8">
     <div>Risk per trade <b class="yellow">$${p.riskUSD.toFixed(2)}</b></div>
     <div>Position notional <b>$${p.notional.toFixed(2)}</b>
-         <span class="muted">(stop is ${(STOP_PCT*100).toFixed(1)}% away)</span></div>
+         <span class="muted">(${selected.symbol} stop is ${(p.stopPct*100).toFixed(2)}% away)</span></div>
     <div>Effective leverage <b>${p.leverage.toFixed(2)}×</b></div>
     <div class="muted" style="margin-top:8px">${ruinTrades} consecutive losses would wipe the account.
       A 60%-win system hits 8 straight losses roughly once every 1,500 trades — plan for it.</div>
@@ -878,7 +945,7 @@ function loadHistory(){
 function saveHistory(e){ if(!WORKER_RUNTIME) { serverHistory=e; return; } try{ localStorage.setItem(HISTORY_KEY,JSON.stringify(e)); }catch(err){} }
 function pruneHistory(entries){ const cut=Date.now()-HISTORY_RETENTION_MS; return entries.filter(e=>e.time>=cut); }
 function logHistory(entry){ const h=pruneHistory(loadHistory()); h.unshift(entry); saveHistory(h.slice(0,500)); renderHistoryLog(); }
-function clearHistory(){ saveHistory([]); renderHistoryLog(); }
+function clearHistoryLegacy(){ saveHistory([]); renderHistoryLog(); }
 
 // A viewer must never clear only their own temporary copy of the shared history.
 function clearHistory(){
@@ -925,6 +992,8 @@ function trackOutcomes(){
             // informative statistics only and never move the live stop.
             e.mfeR=Math.max(Number.isFinite(Number(e.mfeR))?Number(e.mfeR):metrics.currentR,metrics.currentR);
             e.maeR=Math.min(Number.isFinite(Number(e.maeR))?Number(e.maeR):metrics.currentR,metrics.currentR);
+            if(e.mfeR===metrics.currentR){ e.mfePrice=px; e.mfePct=metrics.unrealizedPct; }
+            if(e.maeR===metrics.currentR){ e.maePrice=px; e.maePct=metrics.unrealizedPct; }
           }
           const risk=Math.abs(entry-Number(e.initialStop??e.trkStop));
           const beTrigger=Number(e.breakevenTrigger ?? (e.trkDir==="long"?entry+risk*LIVE_RISK_CONFIG.breakevenTriggerR:entry-risk*LIVE_RISK_CONFIG.breakevenTriggerR));
@@ -985,14 +1054,14 @@ function syncLivePriceStream(){
         if(!symbol||!Number.isFinite(price)||price<=0) return;
         tickerMap[symbol]={...(tickerMap[symbol]||{}),symbol,lastPrice:String(price)};
         trackOutcomes();
-      }catch(e){}
+      }catch(e){ reportLiveRuntimeError("live-price-stream-message",e); }
     };
     socket.onclose=()=>{
       if(socket!==livePriceSocket || !livePriceSocketKey) return;
       livePriceRetry=setTimeout(()=>syncLivePriceStream(),3000);
     };
-    socket.onerror=()=>{ try{ socket.close(); }catch(e){} };
-  }catch(e){}
+    socket.onerror=()=>{ reportLiveRuntimeError("live-price-stream",new Error("WebSocket error")); try{ socket.close(); }catch(e){} };
+  }catch(e){ reportLiveRuntimeError("live-price-stream-connect",e); }
 }
 // Win-rate summary by signal type, from closed outcomes only.
 function winRateSummary(){
@@ -1009,13 +1078,10 @@ function winRateSummary(){
 function exportHistoryCSV(){
   const h=pruneHistory(loadHistory()).filter(e=>e.outcome!=="expired");
   if(!h.length){ alert("No history to export yet."); return; }
-  const cols=["time_iso","symbol","timeframe","type","direction","entry","signal_close","level","rvol","spread_pct","rsi","initial_stop","current_stop","target","planned_tp_pct","planned_sl_pct","gross_rr","net_rr","cost_pct","last_marked_price","last_marked_at","unrealized_gross_pct","unrealized_net_pct","current_r","mfe_r","mae_r","tp_progress_pct","distance_to_stop_pct","outcome","exit_reason","trigger_price","observed_exit_price","close_price","realized_gross_pct","realized_net_pct","realized_r","closed_at"];
+  const cols=["time_iso","closed_time_iso","symbol","direction","reaction_timeframe","level_timeframe","type","signal_close_price","price_at_alert","entry_drift_pct","entry_drift_atr","level","zone_low","zone_high","touch_count","atr","initial_stop","current_stop","final_stop","target","risk_pct","reward_pct","gross_rr","net_rr","estimated_cost_pct","opposing_level","rvol","rsi","trend_1h","trend_4h","breakeven_armed","last_marked_price","last_marked_at","unrealized_gross_pct","unrealized_net_pct","current_r","tp_progress_pct","distance_to_stop_pct","mfe_price","mae_price","mfe_r","mae_r","outcome","exit_reason","trigger_price","observed_exit_price","close_price","realized_gross_pct","realized_net_pct","realized_r","setup_id"];
   const csvCell=v=>{ const s=v==null?"":String(v); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
   const rows=h.map(e=>[
-    e.time?new Date(e.time).toISOString():"",e.symbol,e.timeframe,e.label||e.type,e.trkDir,e.priceAtAlert,e.signalClosePrice,e.level,e.rvol,e.spreadPct,e.rsi,
-    e.initialStop??e.trkStop,e.currentStop??e.trkStop,e.trkTarget,e.plannedTargetPct,e.plannedStopPct,e.plannedGrossRR,e.plannedNetRR,e.estimatedCostsPct,
-    e.lastMarkedPrice,e.lastMarkedAt?new Date(e.lastMarkedAt).toISOString():"",e.unrealizedPct,e.unrealizedNetPct,e.currentR,e.mfeR,e.maeR,e.progressToTargetPct,e.distanceToStopPct,
-    e.outcome||"open",e.exitReason,e.triggerPrice,e.observedExitPrice,e.closePrice,e.realizedGrossPct,e.realizedNetPct,e.realizedR,e.closedAt?new Date(e.closedAt).toISOString():""
+    e.time?new Date(e.time).toISOString():"",e.closedAt?new Date(e.closedAt).toISOString():"",e.symbol,e.trkDir,e.timeframe,e.levelTf,e.label||e.type,e.signalClosePrice,e.priceAtAlert,e.entryDriftPct,e.entryDriftAtr,e.level,e.zoneLow,e.zoneHigh,e.touchCount,e.atr,e.initialStop??e.trkStop,e.currentStop??e.trkStop,e.finalStop,e.trkTarget??e.target,e.riskPct,e.rewardPct,e.plannedGrossRR??e.grossRR,e.plannedNetRR??e.netRR,e.estimatedCostsPct,e.opposingLevel,e.rvol,e.rsi,e.trend1h,e.trend4h,e.breakevenArmed,e.lastMarkedPrice,e.lastMarkedAt?new Date(e.lastMarkedAt).toISOString():"",e.unrealizedPct,e.unrealizedNetPct,e.currentR,e.progressToTargetPct,e.distanceToStopPct,e.mfePrice,e.maePrice,e.mfeR,e.maeR,e.outcome||"open",e.exitReason,e.triggerPrice,e.observedExitPrice,e.closePrice,e.realizedGrossPct,e.realizedNetPct,e.realizedR,e.setupId
   ].map(csvCell).join(","));
   const csv=cols.map(csvCell).join(",")+"\n"+rows.join("\n");
   const blob=new Blob([csv],{type:"text/csv"});
@@ -1106,11 +1172,23 @@ async function refreshBookTickerSnapshot(){
     console.warn("book ticker refresh failed",error?.message||error);
   }
 }
-function validateLiveLiquidity(symbol, entry, atr){
+function validateLiveLiquidity(symbol, entry, atr, candles=null){
   const ticker=tickerMap[symbol]||{};
   const volume=Number(ticker.quoteVolume);
   if(!Number.isFinite(volume)||volume<MIN_VOLUME){
     return {valid:false,rejectionCode:"LIQUIDITY_TOO_LOW",rejectionReason:"24h quote volume is below the live market minimum."};
+  }
+  const closed=Array.isArray(candles)?candles.slice(0,-1).filter(validLiveCandle):[];
+  if(closed.length && closed.length<LIVE_RISK_CONFIG.minimumHistoryCandles){
+    return {valid:false,rejectionCode:"INSUFFICIENT_MARKET_HISTORY",rejectionReason:"There are not enough valid closed candles for a live setup."};
+  }
+  if(closed.length>2&&Number.isFinite(atr)&&atr>0){
+    for(let i=Math.max(1,closed.length-25);i<closed.length;i++){
+      const gap=Math.abs(Number(closed[i].open)-Number(closed[i-1].close));
+      if(gap>atr*LIVE_RISK_CONFIG.maximumGapAtr){
+        return {valid:false,rejectionCode:"ABNORMAL_PRICE_GAP",rejectionReason:"Recent closed candles contain an abnormal price gap.",diagnostics:{gap,atr}};
+      }
+    }
   }
   const book=bookTickerMap[symbol];
   if(!book) return {valid:true,spreadPct:null};
@@ -1257,8 +1335,10 @@ function liveRsiTurnConfirmed(candles, idx, alertType){
   // Missing indicator history is not a fabricated rejection. Existing candle
   // and level-quality rules still apply.
   if(current==null||previous==null||earlier==null) return {ok:true,rsi:current,reason:null};
-  const upwardTurn=current>previous && previous>=earlier && current<=45;
-  const downwardTurn=current<previous && previous<=earlier && current>=55;
+  const upwardTurn=current>previous && previous>=earlier &&
+    current<=LIVE_RISK_CONFIG.rsiSupportCeiling && current<=LIVE_RISK_CONFIG.rsiNoChaseCeiling;
+  const downwardTurn=current<previous && previous<=earlier &&
+    current>=LIVE_RISK_CONFIG.rsiResistanceFloor && current>=LIVE_RISK_CONFIG.rsiNoChaseFloor;
   const ok=alertType==="support"?upwardTurn:alertType==="resistance"?downwardTurn:true;
   return {ok,rsi:current,reason:ok?null:`${alertType} requires a 45/55 Wilder RSI turn`};
 }
@@ -1331,7 +1411,7 @@ function findPivots(candles,rules){
   }
   return {highs,lows};
 }
-function clusterLevels(pivots,tolerancePct,touchGap){
+function clusterLevels(pivots,tolerancePct,touchGap,barMs=0){
   if(pivots.length===0) return [];
   const sorted=[...pivots].sort((a,b)=>a.price-b.price);
   const clusters=[]; let current=[sorted[0]];
@@ -1344,15 +1424,16 @@ function clusterLevels(pivots,tolerancePct,touchGap){
   clusters.push(current);
   return clusters.map(c=>{
     const byTime=[...c].sort((a,b)=>(a.openTime||a.index)-(b.openTime||b.index));
+    const sourceBarMs=Number(barMs)||0;
     const indep=[byTime[0]];
     for(let i=1;i<byTime.length;i++){
       const lt=indep[indep.length-1];
       // Pivots are produced by one source timeframe. Preserve timestamps so
       // later cross-timeframe maturity checks never compare 4h indexes to 5m.
-      const separated=byTime[i].openTime!=null&&lt.openTime!=null
-        ? byTime[i].openTime>lt.openTime
-        : byTime[i].index>lt.index;
-      if(separated && byTime[i].index-lt.index>=touchGap) indep.push(byTime[i]);
+      const separated=!BACKTEST_MODE&&byTime[i].openTime!=null&&lt.openTime!=null
+        ? byTime[i].openTime-lt.openTime>=sourceBarMs*Math.max(LIVE_RISK_CONFIG.minIndependentTouchBars,touchGap)
+        : byTime[i].index-lt.index>=touchGap;
+      if(separated) indep.push(byTime[i]);
     }
     const prices=indep.map(t=>t.price);
     const rawLow=Math.min(...prices), rawHigh=Math.max(...prices);
@@ -1393,6 +1474,19 @@ function isRangeNoiseZone(window,zone,rules){
   let cross=0; const valid=new Set(zone.touchIndices);
   window.forEach((c,i)=>{ const inside=c.close>=zone.low&&c.close<=zone.high; if(inside&&!valid.has(i)) cross++; });
   return cross>zone.touches*rules.maxCrossThroughRatio;
+}
+// Live levels decay only when their own source history has clearly become
+// obsolete.  This deliberately does not compare array indexes across TFs.
+function isLiveLevelDecayed(window,zone,rules){
+  if(BACKTEST_MODE||!window?.length||!zone?.lastTouchTime) return false;
+  const first=window[0], last=window[window.length-1];
+  const barMs=Math.abs(Number(window[1]?.openTime)-Number(first?.openTime));
+  const now=Number(last?.closeTime??last?.openTime);
+  const maxBars=Object.values(TF_RULES).find(r=>r===rules)
+    ? LIVE_RISK_CONFIG.maximumLevelAgeBars[Object.keys(TF_RULES).find(k=>TF_RULES[k]===rules)]
+    : null;
+  return Number.isFinite(now)&&barMs>0&&Number.isFinite(Number(maxBars))&&
+    now-Number(zone.lastTouchTime)>barMs*Number(maxBars);
 }
 // Volume profile: split the price range into bins, sum volume per bin, and
 // return the price centers of the highest-volume bins ("shelves"). These are
@@ -1468,25 +1562,28 @@ function findEliteLevels(candles,rules){
   const closed=candles.slice(0,-1);
   const window=closed.slice(-rules.pivotLookback);
   const historical=window.slice(0,-1);
+  const barMs=historical.length>1?Math.max(1,Number(historical[1].openTime)-Number(historical[0].openTime)):0;
   const {highs,lows}=findPivots(historical,rules);
   const shelves=volumeShelves(historical);          // high-volume price nodes
   const shelfTol=rules.clusterTolerance*2;          // a level near a shelf counts
   const tagShelf=z=>{ const adapted=adaptLiveZone(z,closed,rules); return {...adapted,onShelf:onVolumeShelf(adapted.price,shelves,shelfTol)}; };
-  const resistanceLevels=clusterLevels(highs,rules.clusterTolerance,rules.touchGap)
+  const resistanceLevels=clusterLevels(highs,rules.clusterTolerance,rules.touchGap,barMs)
     .filter(z=>z.touches>=rules.minTouches)
     .filter(z=>z.volConfirmedCount>=1)
     .filter(z=>!isZoneInvalidated(historical,z,"resistance",rules))
     .filter(z=>!isRangeNoiseZone(historical,z,rules))
+    .filter(z=>!isLiveLevelDecayed(historical,z,rules))
     .map(tagShelf)
     // STRONGEST-LEVELS-ONLY: when requireShelf is set (4h), the level must sit
     // on a volume shelf — a price zone where heavy trading actually happened, so
     // real positioning exists there and reactions are more reliable.
     .filter(z=>!rules.requireShelf || z.onShelf);
-  const supportLevels=clusterLevels(lows,rules.clusterTolerance,rules.touchGap)
+  const supportLevels=clusterLevels(lows,rules.clusterTolerance,rules.touchGap,barMs)
     .filter(z=>z.touches>=rules.minTouches)
     .filter(z=>z.volConfirmedCount>=1)
     .filter(z=>!isZoneInvalidated(historical,z,"support",rules))
     .filter(z=>!isRangeNoiseZone(historical,z,rules))
+    .filter(z=>!isLiveLevelDecayed(historical,z,rules))
     .map(tagShelf)
     .filter(z=>!rules.requireShelf || z.onShelf);
   return {resistanceLevels,supportLevels,historical,shelves};
@@ -1529,7 +1626,7 @@ async function heavyRecalcAll(){
         const supportLevels=prev?mergeZoneSets(prev.supportLevels,elite.supportLevels,historical,"support",rules):elite.supportLevels;
         levelCache[coin.symbol]=levelCache[coin.symbol]||{};
         levelCache[coin.symbol][tf]={resistanceLevels,supportLevels,historical,computedAt:Date.now()};
-      }catch(e){}
+      }catch(e){ reportLiveRuntimeError(`level-recalculation:${tf}:${coin.symbol}`,e); }
       await new Promise(r=>setTimeout(r,0));
     });
   }
@@ -1756,7 +1853,8 @@ function buildLiveTradePlan({symbol,signal,priceAtAlert,signalClosePrice,reactio
   const breakevenTrigger=direction==="long"?entry+risk*LIVE_RISK_CONFIG.breakevenTriggerR:entry-risk*LIVE_RISK_CONFIG.breakevenTriggerR;
   const breakevenStop=direction==="long"?entry+cost*LIVE_RISK_CONFIG.breakevenOffsetCostMultiplier:entry-cost*LIVE_RISK_CONFIG.breakevenOffsetCostMultiplier;
   const plan={valid:true,direction,signalClosePrice:close,entry,entryDriftPct:Math.abs(entry-close)/entry*100,entryDriftAtr:drift,atr,
-    zoneLow:Number(zone.low),zoneHigh:Number(zone.high),structuralInvalidation:rawStop,initialStop,currentStop:initialStop,finalStop:null,
+    zoneLow:Number(zone.low),zoneHigh:Number(zone.high),touchCount:Number(zone.touches)||null,firstTouchTime:zone.firstTouchTime??null,lastTouchTime:zone.lastTouchTime??null,
+    structuralInvalidation:rawStop,initialStop,currentStop:initialStop,finalStop:null,
     stopBufferAtr:LIVE_RISK_CONFIG.stopBufferAtr,riskDistance:risk,riskPct:plannedStopPct,riskAtr:risk/atr,
     opposingLevel:opposing,obstacleBuffer:atr*LIVE_RISK_CONFIG.opposingLevelBufferAtr,target,rewardDistance:reward,rewardPct:plannedTargetPct,
     grossRR,netRR,plannedGrossRR:grossRR,plannedNetRR:netRR,plannedTargetPct,plannedStopPct,
@@ -2388,7 +2486,7 @@ function processSignal(symbol,tf,sig){
   // The trade plan is live-only and does not share backtest fixed percentages.
   const candles=candleCache[symbol]&&candleCache[symbol][tf];
   const reactionCandle=candles&&candles[candles.length-2];
-  const liquidity=validateLiveLiquidity(symbol,priceAtAlert,Number(sig.liveAtr));
+  const liquidity=validateLiveLiquidity(symbol,priceAtAlert,Number(sig.liveAtr),candles);
   if(!liquidity.valid){
     logRejection(symbol,tf,{...sig,price:priceAtAlert,...(liquidity.diagnostics||{})},liquidity.rejectionCode,liquidity.rejectionReason);
     delete signalRegistry[id];
@@ -2433,6 +2531,8 @@ function processSignal(symbol,tf,sig){
     marketBias:sig.marketBias,          // the trend direction that was allowed
     btcInverse:sig.btcInverse,          // coin moves opposite BTC
     rsi:sig.rsi,
+    signalCandleOpenTime:reactionCandle?.openTime??null,
+    signalCandleCloseTime:reactionCandle?.closeTime??null,
     signalClosePrice:plan.signalClosePrice,
     priceAtAlert,
     level:signalLevel(sig),
@@ -2522,7 +2622,7 @@ async function fastTick(tf){
         if(!levels.historical||!levels.historical.length) return;
         const sig=analyzeFast(coin.symbol,tf,patched,levels);
         if(processSignal(coin.symbol,tf,sig)) anyNew=true;
-      }catch(e){}
+      }catch(e){ reportLiveRuntimeError(`candle-scan:${tf}:${coin.symbol}`,e); }
       await new Promise(r=>setTimeout(r,API_DELAY_MS));
     });
   }finally{
@@ -2533,7 +2633,7 @@ async function fastTick(tf){
   if(anyNew) renderAll();
 }
 
-function updateEngineStatus(){
+function updateEngineStatusLegacy(){
   const box=document.getElementById("engineStatusBox");
   if(!box) return;
   if(!WORKER_RUNTIME){
@@ -2821,6 +2921,8 @@ function openAlertDetailsLegacy(id){
 function openAlertDetails(id){
   const row=activeRows[id] || (loadHistory()||[]).find(x=>x.id===id);
   if(!row) return;
+  positionSizingAlertId=id;
+  renderSizer();
   const symbol=row.symbol;
   const dir=row.trkDir||((row.alertType==="support"||row.type==="breakout")?"long":"short");
   const level=row.alertLevel??row.level;
@@ -3243,6 +3345,10 @@ function renderHistoryLog(){
         const stale=e.lastMarkedAt&&Date.now()-Number(e.lastMarkedAt)>60000?" · stale mark":"";
         moveLine=`<span class="muted">last ${marked.toPrecision(6)} · </span><span style="color:${col}">${gross>=0?"+":""}${gross.toFixed(2)}% gross${isFinite(net)?` · ${net>=0?"+":""}${net.toFixed(2)}% net`:""}${isFinite(r)?` · ${r.toFixed(2)}R`:""}</span><span class="muted">${stale}</span>`;
       }else moveLine=`<span class="muted">OPEN · price temporarily unavailable</span>`;
+      const progress=Number(e.progressToTargetPct), distance=Number(e.distanceToStopPct);
+      if(Number.isFinite(progress)) moveLine+=`<span class="muted"> · TP progress ${progress.toFixed(0)}%</span>`;
+      if(Number.isFinite(distance)) moveLine+=`<span class="muted"> · stop distance ${distance.toFixed(2)}%</span>`;
+      if(e.lastMarkedAt) moveLine+=`<span class="muted"> · updated ${new Date(Number(e.lastMarkedAt)).toLocaleTimeString()}</span>`;
     } else if(e.realizedNetPct!=null){
       const net=Number(e.realizedNetPct), col=e.outcome==="win"?"#7fdca0":e.outcome==="loss"?"#f2a0a0":"#7dd3fc";
       resultChip=`<span class="statusBadge" style="color:${col};font-weight:600">${String(e.outcome).toUpperCase()} ${net>=0?"+":""}${net.toFixed(2)}% net</span>`;
