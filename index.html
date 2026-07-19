@@ -919,7 +919,13 @@ function trackOutcomes(){
         const entry=Number(e.priceAtAlert);
         if(isFinite(px)&&isFinite(entry)&&entry>0){
           const metrics=liveTradeMetrics(e,px,now);
-          if(metrics) Object.assign(e,metrics);
+          if(metrics){
+            Object.assign(e,metrics);
+            // Excursions use the original fixed risk denominator. They are
+            // informative statistics only and never move the live stop.
+            e.mfeR=Math.max(Number.isFinite(Number(e.mfeR))?Number(e.mfeR):metrics.currentR,metrics.currentR);
+            e.maeR=Math.min(Number.isFinite(Number(e.maeR))?Number(e.maeR):metrics.currentR,metrics.currentR);
+          }
           const risk=Math.abs(entry-Number(e.initialStop??e.trkStop));
           const beTrigger=Number(e.breakevenTrigger ?? (e.trkDir==="long"?entry+risk*LIVE_RISK_CONFIG.breakevenTriggerR:entry-risk*LIVE_RISK_CONFIG.breakevenTriggerR));
           const beHit=e.trkDir==="long"?px>=beTrigger:px<=beTrigger;
@@ -1003,12 +1009,12 @@ function winRateSummary(){
 function exportHistoryCSV(){
   const h=pruneHistory(loadHistory()).filter(e=>e.outcome!=="expired");
   if(!h.length){ alert("No history to export yet."); return; }
-  const cols=["time_iso","symbol","timeframe","type","direction","entry","signal_close","level","rvol","rsi","initial_stop","current_stop","target","planned_tp_pct","planned_sl_pct","gross_rr","net_rr","cost_pct","last_marked_price","last_marked_at","unrealized_gross_pct","unrealized_net_pct","current_r","tp_progress_pct","distance_to_stop_pct","outcome","exit_reason","trigger_price","observed_exit_price","close_price","realized_gross_pct","realized_net_pct","realized_r","closed_at"];
+  const cols=["time_iso","symbol","timeframe","type","direction","entry","signal_close","level","rvol","spread_pct","rsi","initial_stop","current_stop","target","planned_tp_pct","planned_sl_pct","gross_rr","net_rr","cost_pct","last_marked_price","last_marked_at","unrealized_gross_pct","unrealized_net_pct","current_r","mfe_r","mae_r","tp_progress_pct","distance_to_stop_pct","outcome","exit_reason","trigger_price","observed_exit_price","close_price","realized_gross_pct","realized_net_pct","realized_r","closed_at"];
   const csvCell=v=>{ const s=v==null?"":String(v); return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
   const rows=h.map(e=>[
-    e.time?new Date(e.time).toISOString():"",e.symbol,e.timeframe,e.label||e.type,e.trkDir,e.priceAtAlert,e.signalClosePrice,e.level,e.rvol,e.rsi,
+    e.time?new Date(e.time).toISOString():"",e.symbol,e.timeframe,e.label||e.type,e.trkDir,e.priceAtAlert,e.signalClosePrice,e.level,e.rvol,e.spreadPct,e.rsi,
     e.initialStop??e.trkStop,e.currentStop??e.trkStop,e.trkTarget,e.plannedTargetPct,e.plannedStopPct,e.plannedGrossRR,e.plannedNetRR,e.estimatedCostsPct,
-    e.lastMarkedPrice,e.lastMarkedAt?new Date(e.lastMarkedAt).toISOString():"",e.unrealizedPct,e.unrealizedNetPct,e.currentR,e.progressToTargetPct,e.distanceToStopPct,
+    e.lastMarkedPrice,e.lastMarkedAt?new Date(e.lastMarkedAt).toISOString():"",e.unrealizedPct,e.unrealizedNetPct,e.currentR,e.mfeR,e.maeR,e.progressToTargetPct,e.distanceToStopPct,
     e.outcome||"open",e.exitReason,e.triggerPrice,e.observedExitPrice,e.closePrice,e.realizedGrossPct,e.realizedNetPct,e.realizedR,e.closedAt?new Date(e.closedAt).toISOString():""
   ].map(csvCell).join(","));
   const csv=cols.map(csvCell).join(",")+"\n"+rows.join("\n");
@@ -1082,12 +1088,49 @@ function patchCandles(existing,fresh,maxLen){
    ASSET POOL
    ========================================================================= */
 let tradablePerpSet=null;
+let bookTickerMap={};
+async function refreshBookTickerSnapshot(){
+  try{
+    const books=await getJSON(`${FAPI}/fapi/v1/ticker/bookTicker`);
+    const next={};
+    for(const book of Array.isArray(books)?books:[]){
+      const bid=Number(book.bidPrice), ask=Number(book.askPrice);
+      if(!book.symbol||!(bid>0)||!(ask>=bid)) continue;
+      const mid=(bid+ask)/2;
+      next[book.symbol]={bid,ask,mid,spreadPct:(ask-bid)/mid*100,updatedAt:Date.now()};
+    }
+    bookTickerMap=next;
+  }catch(error){
+    // Book data is an enhancement, never a reason to discard an otherwise
+    // valid setup merely because Binance temporarily omitted this endpoint.
+    console.warn("book ticker refresh failed",error?.message||error);
+  }
+}
+function validateLiveLiquidity(symbol, entry, atr){
+  const ticker=tickerMap[symbol]||{};
+  const volume=Number(ticker.quoteVolume);
+  if(!Number.isFinite(volume)||volume<MIN_VOLUME){
+    return {valid:false,rejectionCode:"LIQUIDITY_TOO_LOW",rejectionReason:"24h quote volume is below the live market minimum."};
+  }
+  const book=bookTickerMap[symbol];
+  if(!book) return {valid:true,spreadPct:null};
+  const spreadPct=Number(book.spreadPct);
+  const atrPct=Number.isFinite(atr)&&entry>0?atr/entry*100:0;
+  // Small absolute floor for liquid perps, then allow a modest ATR-relative
+  // spread for volatile contracts.  The check is intentionally transparent.
+  const limit=Math.min(.35,Math.max(.02,atrPct*.10,LIVE_RISK_CONFIG.maxSpreadPct));
+  if(!Number.isFinite(spreadPct)||spreadPct>limit){
+    return {valid:false,rejectionCode:"SPREAD_TOO_WIDE",rejectionReason:`Live spread ${Number.isFinite(spreadPct)?spreadPct.toFixed(3):"unavailable"}% exceeds the ${limit.toFixed(3)}% liquidity limit.`,diagnostics:{spreadPct,limit}};
+  }
+  return {valid:true,spreadPct};
+}
 async function fetchAssetPool(){
   if(!tradablePerpSet){
     try{ const ex=await getJSON(EX_INFO_URL); tradablePerpSet=getTradablePerpSet(ex); }
     catch(e){ tradablePerpSet=null; }
   }
   const tickers=await getJSON(TICKER_24H);
+  void refreshBookTickerSnapshot();
   const cleaned=cleanUSDT(tickers,tradablePerpSet)
     .sort((a,b)=>Number(b.quoteVolume)-Number(a.quoteVolume))
     .slice(0,TOP_POOL_SIZE);
@@ -2345,6 +2388,12 @@ function processSignal(symbol,tf,sig){
   // The trade plan is live-only and does not share backtest fixed percentages.
   const candles=candleCache[symbol]&&candleCache[symbol][tf];
   const reactionCandle=candles&&candles[candles.length-2];
+  const liquidity=validateLiveLiquidity(symbol,priceAtAlert,Number(sig.liveAtr));
+  if(!liquidity.valid){
+    logRejection(symbol,tf,{...sig,price:priceAtAlert,...(liquidity.diagnostics||{})},liquidity.rejectionCode,liquidity.rejectionReason);
+    delete signalRegistry[id];
+    return false;
+  }
   const plan=buildLiveTradePlan({symbol,signal:sig,priceAtAlert,
     signalClosePrice:reactionCandle?.close,reactionCandle,
     levels:sourcedLevels(symbol,tf,levelCache[symbol]?.[tf]||{}),tf});
@@ -2387,7 +2436,7 @@ function processSignal(symbol,tf,sig){
     signalClosePrice:plan.signalClosePrice,
     priceAtAlert,
     level:signalLevel(sig),
-    rvol:sig.rvol,
+    rvol:sig.rvol, spreadPct:liquidity.spreadPct,
     trend1h:sig.trend1h, trend4h:sig.trend4h,
     trkDir, trkTarget, trkStop, ...plan, outcome:"open",
     setupId:`${symbol}-${trkDir}-${levelIdPart(signalLevel(sig))}`,
