@@ -13,6 +13,7 @@ export class ScannerWorker {
     this.seen = new Set();
     this.runtimeErrorsSeen = new Set();
     this.lastError = null;
+    this.collecting = false;
   }
 
   status() { return { state: this.state, lastError: this.lastError }; }
@@ -72,6 +73,11 @@ export class ScannerWorker {
   }
 
   async collect() {
+    // A slow page evaluation must not overlap the next 5-second heartbeat.
+    // Overlapping snapshots can race SQLite writes and produce inconsistent
+    // active/history state under Binance or browser latency.
+    if (this.collecting) return;
+    this.collecting = true;
     try {
       const snapshot = await this.page.evaluate(() => {
         // Older alerts were created before RSI was persisted. Enrich them from
@@ -83,7 +89,7 @@ export class ScannerWorker {
           const value = candles?.length ? (typeof liveWilderRSI === "function" ? liveWilderRSI(candles, candles.length - 2, 14) : rsiAt(candles, candles.length - 2, 14)) : null;
           return value == null ? row : { ...row, rsi: value };
         };
-        const timeframes = typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : ["5m", "15m", "1h", "4h"];
+        const timeframes = typeof TIMEFRAMES !== "undefined" ? TIMEFRAMES : ["15m", "1h", "4h"];
         return {
         active: Object.values(activeRows || {}).map(withRsi),
         history: (typeof loadHistory === "function" ? loadHistory() : [])
@@ -121,6 +127,8 @@ export class ScannerWorker {
       if (/Target crashed|Target page, context or browser has been closed|Browser has been closed/i.test(message) || !this.page || this.page.isClosed()) {
         this.state = "error";
       }
+    } finally {
+      this.collecting = false;
     }
   }
 
