@@ -543,6 +543,10 @@ function rehydrateActiveRows(){
   try{
     openHistoryDeduped().forEach(e=>{
       activeRows[e.id]={
+        // Keep the complete persisted trade plan.  Rebuilding only the fields
+        // used by the card made restarted workers lose trkDir/TP/SL/BE data,
+        // which stopped price-stream outcome tracking for still-open trades.
+        ...e,
         id:e.id, symbol:e.symbol, timeframe:e.timeframe,
         alertType: e.label==="NearSupport"?"support":e.label==="NearResistance"?"resistance":null,
         type:"none", status:"None", cls:"yellow",
@@ -2289,8 +2293,8 @@ function analyzeFast(symbol,tf,candles,levels){
   }
 
   // ===== RSI TURNING CONFIRMATION (same timeframe, closed candles only) =====
-  // Near support needs a turning-up RSI at/under 45; near resistance needs a
-  // turning-down RSI at/over 55. Missing RSI history is intentionally non-blocking.
+  // Near support needs a turning-up RSI at/under 47; near resistance needs a
+  // turning-down RSI at/over 53. Missing RSI history is intentionally non-blocking.
   let alertRsi=null;
   if(alertType==="support" || alertType==="resistance"){
     const liveRsi=!BACKTEST_MODE ? liveRsiTurnConfirmed(candles,candles.length-2,alertType) : null;
@@ -2933,7 +2937,7 @@ function openAlertDetails(id){
 function openScannerDetails(){
   const s=serverScannerStatus||{};
   const date=v=>v?new Date(v).toLocaleString():"—";
-  openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("5m last scan",date(s.lastRun?.["5m"]))}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
+  openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
 }
 function setAppPage(page){
   const worker=WORKER_RUNTIME;
