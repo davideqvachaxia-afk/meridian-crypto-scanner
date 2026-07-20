@@ -422,7 +422,7 @@ function cleanUSDT(data, tradableSet=null){
 /* =========================================================================
    PER-TIMEFRAME RULES
    ========================================================================= */
-const TIMEFRAMES = ["5m","15m","1h","4h"];
+const TIMEFRAMES = ["15m","1h","4h"];
 const TF_RULES = {
   "5m":{
     fastIntervalMs:45*1000,
@@ -653,8 +653,8 @@ const LIVE_RISK_CONFIG = Object.freeze({
   maximumLevelAgeBars: { "5m":900, "15m":600, "1h":420, "4h":300 },
   maximumGapAtr: 4.0,
   minimumHistoryCandles: 80,
-  rsiSupportCeiling: 45,
-  rsiResistanceFloor: 55,
+  rsiSupportCeiling: 47,
+  rsiResistanceFloor: 53,
   rsiNoChaseCeiling: 62,
   rsiNoChaseFloor: 38,
   maxHoldingBars: { "5m":48, "15m":32, "1h":24, "4h":18 }
@@ -1331,16 +1331,15 @@ function liveWilderRSI(candles, idx, period=LIVE_RISK_CONFIG.atrPeriod){
 function liveRsiTurnConfirmed(candles, idx, alertType){
   const current=liveWilderRSI(candles,idx);
   const previous=liveWilderRSI(candles,idx-1);
-  const earlier=liveWilderRSI(candles,idx-2);
   // Missing indicator history is not a fabricated rejection. Existing candle
   // and level-quality rules still apply.
-  if(current==null||previous==null||earlier==null) return {ok:true,rsi:current,reason:null};
-  const upwardTurn=current>previous && previous>=earlier &&
+  if(current==null||previous==null) return {ok:true,rsi:current,reason:null};
+  const upwardTurn=current>previous &&
     current<=LIVE_RISK_CONFIG.rsiSupportCeiling && current<=LIVE_RISK_CONFIG.rsiNoChaseCeiling;
-  const downwardTurn=current<previous && previous<=earlier &&
+  const downwardTurn=current<previous &&
     current>=LIVE_RISK_CONFIG.rsiResistanceFloor && current>=LIVE_RISK_CONFIG.rsiNoChaseFloor;
   const ok=alertType==="support"?upwardTurn:alertType==="resistance"?downwardTurn:true;
-  return {ok,rsi:current,reason:ok?null:`${alertType} requires a 45/55 Wilder RSI turn`};
+  return {ok,rsi:current,reason:ok?null:`${alertType} requires a 47/53 Wilder RSI turn`};
 }
 function liveReactionValid(candle, zone, type, atr){
   if(!candle||!zone||!Number.isFinite(atr)||atr<=0) return false;
@@ -2297,7 +2296,7 @@ function analyzeFast(symbol,tf,candles,levels){
     const liveRsi=!BACKTEST_MODE ? liveRsiTurnConfirmed(candles,candles.length-2,alertType) : null;
     alertRsi = liveRsi ? liveRsi.rsi : rsiAt(candles, candles.length-2, 14);
     const prevRsi = rsiAt(candles, candles.length-3, 14);
-    if(liveRsi ? !liveRsi.ok : (alertRsi!=null && prevRsi!=null && !((alertType==="support" && alertRsi<=45 && alertRsi>prevRsi)||(alertType==="resistance" && alertRsi>=55 && alertRsi<prevRsi)))){
+    if(liveRsi ? !liveRsi.ok : (alertRsi!=null && prevRsi!=null && !((alertType==="support" && alertRsi<=LIVE_RISK_CONFIG.rsiSupportCeiling && alertRsi>prevRsi)||(alertType==="resistance" && alertRsi>=LIVE_RISK_CONFIG.rsiResistanceFloor && alertRsi<prevRsi)))){
         logRejection(symbol,tf,{alertType,alertLevel,price,rvol},"RSI turning confirmation",
           `Blocked: ${tf} RSI ${alertRsi==null?"unavailable":alertRsi.toFixed(0)} did not confirm the required reversal`);
         alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
