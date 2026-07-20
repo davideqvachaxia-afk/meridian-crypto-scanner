@@ -50,7 +50,9 @@ const secureCookie = origin.startsWith("https://");
 const cookieOptions = `Path=/; HttpOnly; SameSite=Lax${secureCookie ? "; Secure" : ""}`;
 
 function cookies(req) {
-  return Object.fromEntries((req.headers.cookie || "").split(";").map(v => v.trim().split(/=(.*)/s)).filter(v => v[0]).map(([k, v]) => [k, decodeURIComponent(v || "")]));
+  // A malformed cookie must not turn an otherwise valid request into a 500.
+  const decode = value => { try { return decodeURIComponent(value || ""); } catch { return ""; } };
+  return Object.fromEntries((req.headers.cookie || "").split(";").map(v => v.trim().split(/=(.*)/s)).filter(v => v[0]).map(([k, v]) => [k, decode(v)]));
 }
 function sign(value) { return crypto.createHmac("sha256", authSecret).update(value).digest("base64url"); }
 function sessionFor(req) {
@@ -77,6 +79,11 @@ function saveUsers(records) { const temporary = `${usersFile}.tmp`; fs.writeFile
 function publicUser(user) { return { name: user.name, email: user.email, picture: user.picture || "" }; }
 function issueSession(res, user) { const body = Buffer.from(JSON.stringify({ ...publicUser(user), exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })).toString("base64url"); setCookie(res, "meridian_session", `${body}.${sign(body)}`, "; Max-Age=604800"); }
 function passwordHash(password, salt = crypto.randomBytes(16).toString("hex")) { return { salt, hash: crypto.scryptSync(password, salt, 64).toString("hex") }; }
+function passwordMatches(candidate, storedHash) {
+  const expected = Buffer.from(String(storedHash || ""), "hex");
+  const received = Buffer.from(candidate, "hex");
+  return expected.length === received.length && expected.length > 0 && crypto.timingSafeEqual(received, expected);
+}
 function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
 
 app.get("/api/auth/status", (req, res) => {
@@ -102,7 +109,7 @@ app.post("/api/auth/login", (req, res) => {
   const user = users().find(record => record.email === email);
   if (!user?.password) return res.status(401).json({ error: "Incorrect email or password." });
   const candidate = passwordHash(password, user.password.salt).hash;
-  if (!crypto.timingSafeEqual(Buffer.from(candidate, "hex"), Buffer.from(user.password.hash, "hex"))) return res.status(401).json({ error: "Incorrect email or password." });
+  if (!passwordMatches(candidate, user.password.hash)) return res.status(401).json({ error: "Incorrect email or password." });
   issueSession(res, user); res.json({ ok: true, user: publicUser(user) });
 });
 app.get("/auth/google", (req, res) => {
@@ -143,4 +150,3 @@ const port = Number(process.env.PORT || 3000);
 const server = app.listen(port, "0.0.0.0", () => console.log(`Meridian is listening on ${port}`));
 async function close() { server.close(() => process.exit(0)); }
 process.once("SIGINT", close); process.once("SIGTERM", close);
-  
