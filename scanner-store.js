@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.DATA_DIR || path.join(root, "data");
 fs.mkdirSync(dataDir, { recursive: true });
+function parsePayload(value) { try { return JSON.parse(value); } catch { return null; } }
 
 export class ScannerStore {
   constructor() {
@@ -106,13 +107,19 @@ export class ScannerStore {
     this.setMeta("lastError", null);
     if (snapshot.market) this.setMeta("market", snapshot.market);
   }
-  active() { return this.db.prepare("SELECT payload FROM active_alerts ORDER BY updated_at DESC").all().map(r => JSON.parse(r.payload)); }
+  active() {
+    return this.db.prepare("SELECT payload FROM active_alerts ORDER BY updated_at DESC").all()
+      .map(row => parsePayload(row.payload)).filter(Boolean);
+  }
   history(limit = 500) {
     return this.db.prepare("SELECT payload FROM alert_history ORDER BY COALESCE(updated_at,created_at) DESC LIMIT ?").all(limit)
-      .map(r => JSON.parse(r.payload))
+      .map(row => parsePayload(row.payload)).filter(Boolean)
       .filter(row => row?.outcome !== "expired");
   }
-  rejections(limit = 500) { return this.db.prepare("SELECT payload FROM rejections ORDER BY created_at DESC LIMIT ?").all(limit).map(r => JSON.parse(r.payload)); }
+  rejections(limit = 500) {
+    return this.db.prepare("SELECT payload FROM rejections ORDER BY created_at DESC LIMIT ?").all(limit)
+      .map(row => parsePayload(row.payload)).filter(Boolean);
+  }
   market() { return this.getMeta("market", { assetPool: [], tickers: {} }); }
 }
 
