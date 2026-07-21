@@ -10,10 +10,13 @@ export class ScannerWorker {
     this.browser = null;
     this.page = null;
     this.timer = null;
+    this.watchdog = null;
     this.seen = new Set();
     this.runtimeErrorsSeen = new Set();
     this.lastError = null;
     this.collecting = false;
+    this.lastSnapshotAt = 0;
+    this.consecutiveCollectErrors = 0;
   }
 
   status() { return { state: this.state, lastError: this.lastError }; }
@@ -61,7 +64,15 @@ export class ScannerWorker {
       });
       this.state = "running";
       this.store.setMeta("state", "running");
+      this.lastSnapshotAt = Date.now();
       this.timer = setInterval(() => void this.collect(), 5000);
+      this.watchdog = setInterval(() => {
+        if (this.state !== "running") return;
+        if (Date.now() - this.lastSnapshotAt <= 90000) return;
+        this.lastError = "Scanner snapshot watchdog timed out";
+        this.store.recordError("worker-watchdog", this.lastError);
+        this.state = "error";
+      }, 15000);
       await this.collect();
     } catch (error) {
       this.lastError = error.message;
@@ -106,6 +117,9 @@ export class ScannerWorker {
       });
       if (snapshot.bootError) throw new Error(`Scanner boot failed: ${snapshot.bootError}`);
       this.store.syncSnapshot(snapshot);
+      this.lastSnapshotAt = Date.now();
+      this.consecutiveCollectErrors = 0;
+      this.lastError = null;
       for (const item of snapshot.runtimeErrors || []) {
         const id = `${item.time || 0}:${item.source || "runtime"}:${item.message || ""}`;
         if (this.runtimeErrorsSeen.has(id)) continue;
@@ -121,10 +135,11 @@ export class ScannerWorker {
     } catch (error) {
       const message = error?.message || String(error);
       this.lastError = message;
+      this.consecutiveCollectErrors += 1;
       this.store.recordError("worker-collect", error);
       // A crashed Playwright target cannot recover in-place. Let the service
       // loop close it and create a fresh server-owned browser automatically.
-      if (/Target crashed|Target page, context or browser has been closed|Browser has been closed/i.test(message) || !this.page || this.page.isClosed()) {
+      if (this.consecutiveCollectErrors >= 3 || /Target crashed|Target page, context or browser has been closed|Browser has been closed/i.test(message) || !this.page || this.page.isClosed()) {
         this.state = "error";
       }
     } finally {
@@ -135,6 +150,8 @@ export class ScannerWorker {
   async stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    if (this.watchdog) clearInterval(this.watchdog);
+    this.watchdog = null;
     try { if (this.page && !this.page.isClosed()) await this.page.evaluate(() => stopScan()); } catch {}
     if (this.browser) await this.browser.close().catch(() => {});
     this.browser = null;
