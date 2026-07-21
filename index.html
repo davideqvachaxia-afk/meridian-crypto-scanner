@@ -439,7 +439,7 @@ const TF_RULES = {
   },
   "15m":{
     fastIntervalMs:90*1000,
-    lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
+    lookback:500, pivotLookback:500, pivotArm:2, minTouches:2,
     rvol:1.8, breakRvol:2.2, nearBuffer:0.4,
     clusterTolerance:0.45, touchGap:24,
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
@@ -451,7 +451,7 @@ const TF_RULES = {
   },
   "1h":{
     fastIntervalMs:5*60*1000,
-    lookback:500, pivotLookback:500, pivotArm:3, minTouches:3,
+    lookback:500, pivotLookback:500, pivotArm:3, minTouches:2,
     rvol:1.5, breakRvol:2.0, nearBuffer:0.5,
     clusterTolerance:0.7, touchGap:30,
     invalidationBufferPct:0.4, consecutiveClosesToInvalidate:2,
@@ -1364,7 +1364,7 @@ function liveNearVolumeValid(zone, rules, rvol){
   if(!Number.isFinite(rvol)) return {ok:false,reason:"Missing reaction volume"};
   if(rvol>12) return {ok:false,reason:"Abnormal liquidation-style volume spike"};
   const stronger=zone.touches>rules.minTouches || zone.srcTf==="1h" || zone.srcTf==="4h" || zone.onShelf;
-  const minimum=stronger ? .75 : Math.max(1.05,rules.rvol*.65);
+  const minimum=stronger ? .60 : Math.max(.95,rules.rvol*.53);
   return rvol>=minimum?{ok:true}:{ok:false,reason:`Reaction RVOL ${rvol.toFixed(2)} is below ${minimum.toFixed(2)} for this level.`};
 }
 
