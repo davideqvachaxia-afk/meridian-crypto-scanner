@@ -1364,7 +1364,7 @@ function liveNearVolumeValid(zone, rules, rvol){
   if(!Number.isFinite(rvol)) return {ok:false,reason:"Missing reaction volume"};
   if(rvol>12) return {ok:false,reason:"Abnormal liquidation-style volume spike"};
   const stronger=zone.touches>rules.minTouches || zone.srcTf==="1h" || zone.srcTf==="4h" || zone.onShelf;
-  const minimum=stronger ? .60 : Math.max(.95,rules.rvol*.53);
+  const minimum=stronger ? .60 : Math.max(1.05,rules.rvol*.65);
   return rvol>=minimum?{ok:true}:{ok:false,reason:`Reaction RVOL ${rvol.toFixed(2)} is below ${minimum.toFixed(2)} for this level.`};
 }
 
