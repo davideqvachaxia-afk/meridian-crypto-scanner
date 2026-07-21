@@ -8,9 +8,9 @@
     "scanner": "node scanner-service.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
+    "better-sqlite3": "11.8.1",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
     "playwright": "1.61.1"
   }
 }
