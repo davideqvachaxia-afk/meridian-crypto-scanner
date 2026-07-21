@@ -10,6 +10,17 @@ const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
 const scannerStore = new ScannerStore();
 app.disable("x-powered-by");
+// The public port is bound to localhost behind Caddy, so the first forwarded
+// address is the actual visitor. This keeps auth throttling per visitor rather
+// than treating every request as the reverse proxy.
+app.set("trust proxy", 1);
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.set("X-Frame-Options", "SAMEORIGIN");
+  if (req.path.startsWith("/api/") || req.path.startsWith("/auth/")) res.set("Cache-Control", "no-store");
+  next();
+});
 app.use(express.json({ limit: "20kb" }));
 app.get("/", (_req, res) => res.sendFile(path.join(root, "index.html")));
 app.get("/health", (_req, res) => {
@@ -71,6 +82,25 @@ function requireMember(req, res, next) {
 }
 function setCookie(res, name, value, extra = "") { res.append("Set-Cookie", `${name}=${encodeURIComponent(value)}; ${cookieOptions}${extra}`); }
 
+// Small in-process brake for password guessing and automated account creation.
+// It is deliberately independent from scanner state; a restart clears it but
+// cannot affect alerts or stored trades.
+const authAttempts = new Map();
+function limitAuth(maxAttempts, windowMs = 15 * 60 * 1000) {
+  return (req, res, next) => {
+    const now = Date.now();
+    const key = `${req.path}:${req.ip || "unknown"}`;
+    const entry = authAttempts.get(key);
+    if (!entry || now - entry.startedAt >= windowMs) {
+      authAttempts.set(key, { startedAt: now, count: 1 });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > maxAttempts) return res.status(429).json({ error: "Too many attempts. Please wait 15 minutes and try again." });
+    next();
+  };
+}
+
 const dataDir = process.env.DATA_DIR || path.join(root, "data");
 const usersFile = path.join(dataDir, "users.json");
 fs.mkdirSync(dataDir, { recursive: true });
@@ -91,7 +121,7 @@ app.get("/api/auth/status", (req, res) => {
   res.json({ configured: googleReady, user: user ? { name: user.name, email: user.email, picture: user.picture } : null });
 });
 app.post("/auth/logout", (_req, res) => { setCookie(res, "meridian_session", "", "; Max-Age=0"); res.json({ ok: true }); });
-app.post("/api/auth/signup", (req, res) => {
+app.post("/api/auth/signup", limitAuth(5), (req, res) => {
   if (!authSecret) return res.status(503).json({ error: "Authentication is being configured." });
   const name = String(req.body?.name || "").trim().slice(0, 80);
   const email = String(req.body?.email || "").trim().toLowerCase();
@@ -102,7 +132,7 @@ app.post("/api/auth/signup", (req, res) => {
   const user = { id: crypto.randomUUID(), name, email, password: passwordHash(password), createdAt: new Date().toISOString() };
   records.push(user); saveUsers(records); issueSession(res, user); res.json({ ok: true, user: publicUser(user) });
 });
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", limitAuth(8), (req, res) => {
   if (!authSecret) return res.status(503).json({ error: "Authentication is being configured." });
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
