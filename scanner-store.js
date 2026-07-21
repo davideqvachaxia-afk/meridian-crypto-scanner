@@ -49,6 +49,10 @@ export class ScannerStore {
     return tx();
   }
   releaseLock(owner) { this.db.prepare("DELETE FROM scanner_lock WHERE name='scanner' AND owner=?").run(owner); }
+  ownsLock(owner) {
+    const row=this.db.prepare("SELECT owner,expires_at FROM scanner_lock WHERE name='scanner'").get();
+    return Boolean(row && row.owner===owner && Number(row.expires_at)>Date.now());
+  }
   recordError(source, error) {
     const message = String(error?.message || error).slice(0, 4000);
     const now=Date.now();
@@ -80,8 +84,12 @@ export class ScannerStore {
       const upsertRejection = this.db.prepare("INSERT INTO rejections(id,payload,created_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload");
       const seen = new Set();
       for (const row of active) if (row?.id) { seen.add(row.id); upsertActive.run(row.id, JSON.stringify(row), now); }
-      if (seen.size) this.db.prepare(`DELETE FROM active_alerts WHERE id NOT IN (${[...seen].map(() => "?").join(",")})`).run(...seen);
-      else this.db.prepare("DELETE FROM active_alerts").run();
+      // Never erase all active alerts from a partial/initialising snapshot.
+      // A completed running scan is the only authoritative source for removals.
+      if (snapshot.state === "running") {
+        if (seen.size) this.db.prepare(`DELETE FROM active_alerts WHERE id NOT IN (${[...seen].map(() => "?").join(",")})`).run(...seen);
+        else this.db.prepare("DELETE FROM active_alerts").run();
+      }
       for (const incoming of history) if (incoming?.id) {
         const priorRow = readHistory.get(incoming.id);
         let row = incoming;
@@ -97,6 +105,10 @@ export class ScannerStore {
         const id = `${row.time || now}:${row.symbol || "?"}:${row.timeframe || "?"}:${row.filter || "?"}`;
         upsertRejection.run(id, JSON.stringify(row), Number(row.time || now));
       }
+      // Diagnostics are intentionally bounded: they must aid debugging without
+      // allowing a noisy Binance session to grow the SQLite database forever.
+      this.db.prepare("DELETE FROM rejections WHERE id NOT IN (SELECT id FROM rejections ORDER BY created_at DESC LIMIT 1000)").run();
+      this.db.prepare("DELETE FROM scanner_errors WHERE id NOT IN (SELECT id FROM scanner_errors ORDER BY id DESC LIMIT 1000)").run();
     });
     tx();
     this.setMeta("poolSize", Number(snapshot.poolSize || 0));
