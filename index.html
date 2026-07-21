@@ -432,7 +432,7 @@ const TF_RULES = {
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
     expiryMs:2*60*60*1000,
     reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
     nearReactionMinPct:0.12,   // how strong the rejection on the near-candle must be
     allowBreaks:false          // 5m: near sup/res only — breakout/breakdown too noisy here
@@ -447,7 +447,7 @@ const TF_RULES = {
     reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
     minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.12
+    nearReactionMinPct:0.08
   },
   "1h":{
     fastIntervalMs:5*60*1000,
@@ -457,9 +457,9 @@ const TF_RULES = {
     invalidationBufferPct:0.4, consecutiveClosesToInvalidate:2,
     expiryMs:12*60*60*1000,
     reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.25,
+    nearReactionMinPct:0.18,
     requireShelf:true      // 1h levels must sit on a volume shelf too
   },
   "4h":{
@@ -470,9 +470,9 @@ const TF_RULES = {
     invalidationBufferPct:1.2, consecutiveClosesToInvalidate:4,
     expiryMs:24*60*60*1000,
     reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.25,
+    nearReactionMinPct:0.18,
     requireShelf:true      // 4h levels must sit on a volume shelf (strongest only)
   }
 };
