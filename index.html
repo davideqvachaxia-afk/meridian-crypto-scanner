@@ -2974,7 +2974,7 @@ function setView(v){
   if(te) te.classList.toggle("active",v==="edge");
   const ve=document.getElementById("view-edge");
   if(ve) ve.style.display=v==="edge"?"":"none";
-  if(v==="history") renderHistoryLog();
+  if(v==="history") void refreshHistoryView();
   if(v==="rejects") renderRejections();
   if(v==="edge")    renderEdgePanel();
 }
@@ -3283,7 +3283,22 @@ function outcomeBadge(e){
   if(o==="breakeven") return `<span class="qualityBadge" style="background:#12334a;color:#7dd3fc">BE BREAKEVEN</span>`;
   return `<span class="qualityBadge" style="background:#3b2f06;color:#facc15">… open</span>`;
 }
-function renderHistoryLog(){
+async function refreshHistoryView(){
+  // Fetch a fresh server snapshot when History is opened. This avoids an
+  // initial polling race leaving a signed-in viewer with an empty list.
+  if(!WORKER_RUNTIME){
+    try{
+      const response=await fetch("/api/alerts/history?limit=500",{cache:"no-store"});
+      if(response.ok){
+        const payload=await response.json();
+        if(Array.isArray(payload?.alerts)) serverHistory=payload.alerts;
+      }
+    }catch(error){ console.warn("History refresh failed",error); }
+  }
+  renderHistoryLog();
+}
+
+function renderHistoryLogDetailed(){
   const box=document.getElementById("historyLog");
   const h=pruneHistory(loadHistory()).filter(e=>e.outcome!=="expired");
   if(!h.length){ box.innerHTML=`<p class="small">No alerts logged yet in the last 7 days.</p>`; return; }
@@ -3388,6 +3403,18 @@ function renderHistoryLog(){
       </div>
     </div>`;
   }).join("");
+}
+function renderHistoryLog(){
+  try{ return renderHistoryLogDetailed(); }
+  catch(error){
+    console.error("History render fallback",error);
+    const box=document.getElementById("historyLog");
+    if(!box) return;
+    const rows=(Array.isArray(loadHistory())?loadHistory():[])
+      .filter(e=>Number(e?.time)>=Date.now()-HISTORY_RETENTION_MS && e?.outcome!=="expired");
+    const esc=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[ch]);
+    box.innerHTML=rows.length?rows.map(e=>`<div class="histCard"><div class="histCardTop"><div><b>${esc(e.symbol)}</b> <span class="tfBadge">${esc(e.timeframe)}</span> <span class="${e.trkDir==="long"?"green":"red"}">${esc(String(e.trkDir||"alert").toUpperCase())}</span></div><span class="qualityBadge">${esc(e.outcome||"open")}</span></div><div class="small muted">${esc(new Date(Number(e.time)).toLocaleString())}</div></div>`).join(""):`<p class="small">No alerts logged yet in the last 7 days.</p>`;
+  }
 }
 // History is also a shared server view: keep the list readable and put the
 // complete setup, outcome fields and chart behind the same Details button.
