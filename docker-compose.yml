@@ -28,9 +28,3 @@ services:
       web:
         condition: service_healthy
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://web:3000/api/scanner/status').then(async r=>{const s=await r.json();process.exit(r.ok&&(s.state==='running'||s.state==='initializing')?0:1)}).catch(()=>process.exit(1))"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 5m
