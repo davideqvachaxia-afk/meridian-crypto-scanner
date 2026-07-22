@@ -10,17 +10,6 @@ const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
 const scannerStore = new ScannerStore();
 app.disable("x-powered-by");
-// The public port is bound to localhost behind Caddy, so the first forwarded
-// address is the actual visitor. This keeps auth throttling per visitor rather
-// than treating every request as the reverse proxy.
-app.set("trust proxy", 1);
-app.use((req, res, next) => {
-  res.set("X-Content-Type-Options", "nosniff");
-  res.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.set("X-Frame-Options", "SAMEORIGIN");
-  if (req.path.startsWith("/api/") || req.path.startsWith("/auth/")) res.set("Cache-Control", "no-store");
-  next();
-});
 app.use(express.json({ limit: "20kb" }));
 app.get("/", (_req, res) => res.sendFile(path.join(root, "index.html")));
 app.get("/health", (_req, res) => {
@@ -61,9 +50,7 @@ const secureCookie = origin.startsWith("https://");
 const cookieOptions = `Path=/; HttpOnly; SameSite=Lax${secureCookie ? "; Secure" : ""}`;
 
 function cookies(req) {
-  // A malformed cookie must not turn an otherwise valid request into a 500.
-  const decode = value => { try { return decodeURIComponent(value || ""); } catch { return ""; } };
-  return Object.fromEntries((req.headers.cookie || "").split(";").map(v => v.trim().split(/=(.*)/s)).filter(v => v[0]).map(([k, v]) => [k, decode(v)]));
+  return Object.fromEntries((req.headers.cookie || "").split(";").map(v => v.trim().split(/=(.*)/s)).filter(v => v[0]).map(([k, v]) => [k, decodeURIComponent(v || "")]));
 }
 function sign(value) { return crypto.createHmac("sha256", authSecret).update(value).digest("base64url"); }
 function sessionFor(req) {
@@ -82,25 +69,6 @@ function requireMember(req, res, next) {
 }
 function setCookie(res, name, value, extra = "") { res.append("Set-Cookie", `${name}=${encodeURIComponent(value)}; ${cookieOptions}${extra}`); }
 
-// Small in-process brake for password guessing and automated account creation.
-// It is deliberately independent from scanner state; a restart clears it but
-// cannot affect alerts or stored trades.
-const authAttempts = new Map();
-function limitAuth(maxAttempts, windowMs = 15 * 60 * 1000) {
-  return (req, res, next) => {
-    const now = Date.now();
-    const key = `${req.path}:${req.ip || "unknown"}`;
-    const entry = authAttempts.get(key);
-    if (!entry || now - entry.startedAt >= windowMs) {
-      authAttempts.set(key, { startedAt: now, count: 1 });
-      return next();
-    }
-    entry.count += 1;
-    if (entry.count > maxAttempts) return res.status(429).json({ error: "Too many attempts. Please wait 15 minutes and try again." });
-    next();
-  };
-}
-
 const dataDir = process.env.DATA_DIR || path.join(root, "data");
 const usersFile = path.join(dataDir, "users.json");
 fs.mkdirSync(dataDir, { recursive: true });
@@ -109,11 +77,6 @@ function saveUsers(records) { const temporary = `${usersFile}.tmp`; fs.writeFile
 function publicUser(user) { return { name: user.name, email: user.email, picture: user.picture || "" }; }
 function issueSession(res, user) { const body = Buffer.from(JSON.stringify({ ...publicUser(user), exp: Date.now() + 7 * 24 * 60 * 60 * 1000 })).toString("base64url"); setCookie(res, "meridian_session", `${body}.${sign(body)}`, "; Max-Age=604800"); }
 function passwordHash(password, salt = crypto.randomBytes(16).toString("hex")) { return { salt, hash: crypto.scryptSync(password, salt, 64).toString("hex") }; }
-function passwordMatches(candidate, storedHash) {
-  const expected = Buffer.from(String(storedHash || ""), "hex");
-  const received = Buffer.from(candidate, "hex");
-  return expected.length === received.length && expected.length > 0 && crypto.timingSafeEqual(received, expected);
-}
 function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
 
 app.get("/api/auth/status", (req, res) => {
@@ -121,7 +84,7 @@ app.get("/api/auth/status", (req, res) => {
   res.json({ configured: googleReady, user: user ? { name: user.name, email: user.email, picture: user.picture } : null });
 });
 app.post("/auth/logout", (_req, res) => { setCookie(res, "meridian_session", "", "; Max-Age=0"); res.json({ ok: true }); });
-app.post("/api/auth/signup", limitAuth(5), (req, res) => {
+app.post("/api/auth/signup", (req, res) => {
   if (!authSecret) return res.status(503).json({ error: "Authentication is being configured." });
   const name = String(req.body?.name || "").trim().slice(0, 80);
   const email = String(req.body?.email || "").trim().toLowerCase();
@@ -132,14 +95,14 @@ app.post("/api/auth/signup", limitAuth(5), (req, res) => {
   const user = { id: crypto.randomUUID(), name, email, password: passwordHash(password), createdAt: new Date().toISOString() };
   records.push(user); saveUsers(records); issueSession(res, user); res.json({ ok: true, user: publicUser(user) });
 });
-app.post("/api/auth/login", limitAuth(8), (req, res) => {
+app.post("/api/auth/login", (req, res) => {
   if (!authSecret) return res.status(503).json({ error: "Authentication is being configured." });
   const email = String(req.body?.email || "").trim().toLowerCase();
   const password = String(req.body?.password || "");
   const user = users().find(record => record.email === email);
   if (!user?.password) return res.status(401).json({ error: "Incorrect email or password." });
   const candidate = passwordHash(password, user.password.salt).hash;
-  if (!passwordMatches(candidate, user.password.hash)) return res.status(401).json({ error: "Incorrect email or password." });
+  if (!crypto.timingSafeEqual(Buffer.from(candidate, "hex"), Buffer.from(user.password.hash, "hex"))) return res.status(401).json({ error: "Incorrect email or password." });
   issueSession(res, user); res.json({ ok: true, user: publicUser(user) });
 });
 app.get("/auth/google", (req, res) => {
@@ -180,3 +143,4 @@ const port = Number(process.env.PORT || 3000);
 const server = app.listen(port, "0.0.0.0", () => console.log(`Meridian is listening on ${port}`));
 async function close() { server.close(() => process.exit(0)); }
 process.once("SIGINT", close); process.once("SIGTERM", close);
+  
