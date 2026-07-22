@@ -21,13 +21,11 @@ const scanner = new ScannerWorker(`${webUrl}/?worker=1`, store, workerId, async 
 });
 
 async function run() {
+  store.setMeta("workerId", workerId);
+  store.setMeta("state", "initializing");
   let delay = 5000;
   while (!shuttingDown) {
-    // A standby replica must never overwrite the status published by the
-    // lock-holder. It simply waits until the current lease expires or exits.
-    if (!store.acquireLock(workerId)) { await wait(5000); continue; }
-    store.setMeta("workerId", workerId);
-    store.setMeta("state", "initializing");
+    if (!store.acquireLock(workerId)) { store.setMeta("state", "standby"); await wait(5000); continue; }
     try {
       await scanner.start();
       if (scanner.state === "running") delay = 5000;
@@ -38,12 +36,8 @@ async function run() {
       }
       await scanner.stop();
     } catch (error) {
-      // Do not publish an error from a worker that has already lost the lock:
-      // a healthy replacement may be scanning and owns the shared status.
-      if (store.ownsLock(workerId)) {
-        store.recordError("scanner", error);
-        store.setMeta("state", "error");
-      }
+      store.recordError("scanner", error);
+      store.setMeta("state", "error");
       await scanner.stop();
       await wait(delay);
       delay = Math.min(delay * 2, 120000);
