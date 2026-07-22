@@ -422,7 +422,7 @@ function cleanUSDT(data, tradableSet=null){
 /* =========================================================================
    PER-TIMEFRAME RULES
    ========================================================================= */
-const TIMEFRAMES = ["15m","1h","4h"];
+const TIMEFRAMES = ["5m","15m","1h","4h"];
 const TF_RULES = {
   "5m":{
     fastIntervalMs:45*1000,
@@ -432,34 +432,34 @@ const TF_RULES = {
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
     expiryMs:2*60*60*1000,
     reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
     nearReactionMinPct:0.12,   // how strong the rejection on the near-candle must be
     allowBreaks:false          // 5m: near sup/res only — breakout/breakdown too noisy here
   },
   "15m":{
     fastIntervalMs:90*1000,
-    lookback:500, pivotLookback:500, pivotArm:2, minTouches:2,
+    lookback:500, pivotLookback:500, pivotArm:2, minTouches:3,
     rvol:1.8, breakRvol:2.2, nearBuffer:0.4,
     clusterTolerance:0.45, touchGap:24,
     invalidationBufferPct:0.2, consecutiveClosesToInvalidate:2,
     expiryMs:4*60*60*1000,
     reactionMinMovePct:0.15, followThroughCandles:2, followThroughMinPct:0.2,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.08
+    nearReactionMinPct:0.12
   },
   "1h":{
     fastIntervalMs:5*60*1000,
-    lookback:500, pivotLookback:500, pivotArm:3, minTouches:2,
+    lookback:500, pivotLookback:500, pivotArm:3, minTouches:3,
     rvol:1.5, breakRvol:2.0, nearBuffer:0.5,
     clusterTolerance:0.7, touchGap:30,
     invalidationBufferPct:0.4, consecutiveClosesToInvalidate:2,
     expiryMs:12*60*60*1000,
     reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.18,
+    nearReactionMinPct:0.25,
     requireShelf:true      // 1h levels must sit on a volume shelf too
   },
   "4h":{
@@ -470,9 +470,9 @@ const TF_RULES = {
     invalidationBufferPct:1.2, consecutiveClosesToInvalidate:4,
     expiryMs:24*60*60*1000,
     reactionMinMovePct:0.3, followThroughCandles:2, followThroughMinPct:0.4,
-    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.0,
+    minCandleRangeRatio:0.4, volLookback:20, minVolRatioForConfirm:1.2,
     maxCrossThroughRatio:2.5, breakoutMaxExtensionPct:10, candidateMaxDistancePct:50,
-    nearReactionMinPct:0.18,
+    nearReactionMinPct:0.25,
     requireShelf:true      // 4h levels must sit on a volume shelf (strongest only)
   }
 };
@@ -543,10 +543,6 @@ function rehydrateActiveRows(){
   try{
     openHistoryDeduped().forEach(e=>{
       activeRows[e.id]={
-        // Keep the complete persisted trade plan.  Rebuilding only the fields
-        // used by the card made restarted workers lose trkDir/TP/SL/BE data,
-        // which stopped price-stream outcome tracking for still-open trades.
-        ...e,
         id:e.id, symbol:e.symbol, timeframe:e.timeframe,
         alertType: e.label==="NearSupport"?"support":e.label==="NearResistance"?"resistance":null,
         type:"none", status:"None", cls:"yellow",
@@ -657,8 +653,8 @@ const LIVE_RISK_CONFIG = Object.freeze({
   maximumLevelAgeBars: { "5m":900, "15m":600, "1h":420, "4h":300 },
   maximumGapAtr: 4.0,
   minimumHistoryCandles: 80,
-  rsiSupportCeiling: 47,
-  rsiResistanceFloor: 53,
+  rsiSupportCeiling: 45,
+  rsiResistanceFloor: 55,
   rsiNoChaseCeiling: 62,
   rsiNoChaseFloor: 38,
   maxHoldingBars: { "5m":48, "15m":32, "1h":24, "4h":18 }
@@ -1104,45 +1100,26 @@ function exportHistoryCSV(){
 // resume. This is what prevents an actual IP ban.
 let rateLimitUntil=0;
 let rateLimited=false;
-async function getJSON(url,retries=2,timeoutMs=20000){
-  // A stuck upstream connection used to leave one timeframe permanently busy.
-  // Every Binance request now has a bounded lifetime and a small retry budget.
-  for(let attempt=0;attempt<=retries;attempt++){
-    const wait=rateLimitUntil-Date.now();
-    if(wait>0) await new Promise(r=>setTimeout(r,wait));
-    if(rateLimitUntil<=Date.now()) rateLimited=false;
-
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),timeoutMs);
-    let r;
-    try{
-      r=await fetch(url,{signal:controller.signal});
-    }catch(error){
-      if(attempt>=retries){
-        const message=error?.name==="AbortError"?`Request timed out after ${timeoutMs}ms`:String(error?.message||error);
-        throw new Error(message);
-      }
-      await new Promise(resolve=>setTimeout(resolve,Math.min(1000*2**attempt,5000)));
-      continue;
-    }finally{
-      clearTimeout(timer);
-    }
-
-    if(r.status===429||r.status===418){
-      // Respect Retry-After. A 418 gets a longer cooldown so we do not escalate
-      // a temporary Binance ban into a persistent one.
-      const ra=Number(r.headers.get("Retry-After"))||0;
-      const backoff=ra>0?ra*1000:(r.status===418?120000:10000);
-      rateLimitUntil=Math.max(rateLimitUntil,Date.now()+backoff);
-      rateLimited=true;
-      updateEngineStatus&&updateEngineStatus();
-      if(attempt>=retries) throw new Error("rate limited");
-      continue;
-    }
-    if(!r.ok) throw new Error("HTTP "+r.status+" "+url);
-    return r.json();
+async function getJSON(url,retries=2){
+  // if we're in a cooldown, wait it out before firing
+  const wait=rateLimitUntil-Date.now();
+  if(wait>0) await new Promise(r=>setTimeout(r,wait));
+  const r=await fetch(url);
+  if(r.status===429||r.status===418){
+    // respect Retry-After if present. 418 = Binance ban-warning: back off HARD
+    // (2 min) so we never escalate to a real IP ban. 429 = softer (10s).
+    const ra=Number(r.headers.get("Retry-After"))||0;
+    const backoff=ra>0?ra*1000:(r.status===418?120000:10000);
+    rateLimitUntil=Date.now()+backoff;
+    rateLimited=true;
+    updateEngineStatus&&updateEngineStatus();
+    await new Promise(res=>setTimeout(res,backoff));
+    rateLimited=false;
+    if(retries>0) return getJSON(url,retries-1);
+    throw new Error("rate limited");
   }
-  throw new Error("Binance request retry budget exhausted");
+  if(!r.ok) throw new Error("HTTP "+r.status+" "+url);
+  return r.json();
 }
 async function runBatched(items,limit,worker){
   let i=0;
@@ -1354,15 +1331,16 @@ function liveWilderRSI(candles, idx, period=LIVE_RISK_CONFIG.atrPeriod){
 function liveRsiTurnConfirmed(candles, idx, alertType){
   const current=liveWilderRSI(candles,idx);
   const previous=liveWilderRSI(candles,idx-1);
+  const earlier=liveWilderRSI(candles,idx-2);
   // Missing indicator history is not a fabricated rejection. Existing candle
   // and level-quality rules still apply.
-  if(current==null||previous==null) return {ok:true,rsi:current,reason:null};
-  const upwardTurn=current>previous &&
+  if(current==null||previous==null||earlier==null) return {ok:true,rsi:current,reason:null};
+  const upwardTurn=current>previous && previous>=earlier &&
     current<=LIVE_RISK_CONFIG.rsiSupportCeiling && current<=LIVE_RISK_CONFIG.rsiNoChaseCeiling;
-  const downwardTurn=current<previous &&
+  const downwardTurn=current<previous && previous<=earlier &&
     current>=LIVE_RISK_CONFIG.rsiResistanceFloor && current>=LIVE_RISK_CONFIG.rsiNoChaseFloor;
   const ok=alertType==="support"?upwardTurn:alertType==="resistance"?downwardTurn:true;
-  return {ok,rsi:current,reason:ok?null:`${alertType} requires a 47/53 Wilder RSI turn`};
+  return {ok,rsi:current,reason:ok?null:`${alertType} requires a 45/55 Wilder RSI turn`};
 }
 function liveReactionValid(candle, zone, type, atr){
   if(!candle||!zone||!Number.isFinite(atr)||atr<=0) return false;
@@ -1383,7 +1361,7 @@ function liveNearVolumeValid(zone, rules, rvol){
   if(!Number.isFinite(rvol)) return {ok:false,reason:"Missing reaction volume"};
   if(rvol>12) return {ok:false,reason:"Abnormal liquidation-style volume spike"};
   const stronger=zone.touches>rules.minTouches || zone.srcTf==="1h" || zone.srcTf==="4h" || zone.onShelf;
-  const minimum=stronger ? .60 : Math.max(1.05,rules.rvol*.65);
+  const minimum=stronger ? .75 : Math.max(1.05,rules.rvol*.65);
   return rvol>=minimum?{ok:true}:{ok:false,reason:`Reaction RVOL ${rvol.toFixed(2)} is below ${minimum.toFixed(2)} for this level.`};
 }
 
@@ -2312,14 +2290,14 @@ function analyzeFast(symbol,tf,candles,levels){
   }
 
   // ===== RSI TURNING CONFIRMATION (same timeframe, closed candles only) =====
-  // Near support needs a turning-up RSI at/under 47; near resistance needs a
-  // turning-down RSI at/over 53. Missing RSI history is intentionally non-blocking.
+  // Near support needs a turning-up RSI at/under 45; near resistance needs a
+  // turning-down RSI at/over 55. Missing RSI history is intentionally non-blocking.
   let alertRsi=null;
   if(alertType==="support" || alertType==="resistance"){
     const liveRsi=!BACKTEST_MODE ? liveRsiTurnConfirmed(candles,candles.length-2,alertType) : null;
     alertRsi = liveRsi ? liveRsi.rsi : rsiAt(candles, candles.length-2, 14);
     const prevRsi = rsiAt(candles, candles.length-3, 14);
-    if(liveRsi ? !liveRsi.ok : (alertRsi!=null && prevRsi!=null && !((alertType==="support" && alertRsi<=LIVE_RISK_CONFIG.rsiSupportCeiling && alertRsi>prevRsi)||(alertType==="resistance" && alertRsi>=LIVE_RISK_CONFIG.rsiResistanceFloor && alertRsi<prevRsi)))){
+    if(liveRsi ? !liveRsi.ok : (alertRsi!=null && prevRsi!=null && !((alertType==="support" && alertRsi<=45 && alertRsi>prevRsi)||(alertType==="resistance" && alertRsi>=55 && alertRsi<prevRsi)))){
         logRejection(symbol,tf,{alertType,alertLevel,price,rvol},"RSI turning confirmation",
           `Blocked: ${tf} RSI ${alertRsi==null?"unavailable":alertRsi.toFixed(0)} did not confirm the required reversal`);
         alertType="none"; alertLevel=null; alertDist=null; alertTouches=null; alertSrcTf=null;
@@ -2662,8 +2640,8 @@ function updateEngineStatusLegacy(){
     const s=serverScannerStatus;
     const heartbeat=s?.lastHeartbeat ? new Date(s.lastHeartbeat) : null;
     const online=Boolean(s?.running && heartbeat && Date.now()-heartbeat.getTime()<120000);
-    const last=(tf)=>s?.lastRun?.[tf] ? new Date(s.lastRun[tf]).toLocaleTimeString() : "—";
-    box.innerHTML=`<b>Scanner 24/7</b> · <span class="${online?'green':'red'}">${online?'● ONLINE':'● OFFLINE'}</span><div class="engineRow">Last heartbeat · ${heartbeat?heartbeat.toLocaleTimeString():"—"}</div><div class="engineRow">Pool · ${s?.poolSize||0} perps</div>${TIMEFRAMES.map(tf=>`<div class="engineRow"><b>${tf}</b> last scan · ${last(tf)}</div>`).join("")}${s?.rateLimited?'<div class="red">Rate limited — retrying safely</div>':""}${s?.lastError?`<div class="red small">${s.lastError}</div>`:""}`;
+    const last=(tf)=>s?.lastRun?.[tf] ? new Date(s.lastRun[tf]).toLocaleTimeString() : "â€”";
+    box.innerHTML=`<b>Scanner 24/7</b> · <span class="${online?'green':'red'}">${online?'● ONLINE':'● OFFLINE'}</span><div class="engineRow">Last heartbeat · ${heartbeat?heartbeat.toLocaleTimeString():"â€”"}</div><div class="engineRow">Pool · ${s?.poolSize||0} perps</div>${TIMEFRAMES.map(tf=>`<div class="engineRow"><b>${tf}</b> last scan · ${last(tf)}</div>`).join("")}${s?.rateLimited?'<div class="red">Rate limited — retrying safely</div>':""}${s?.lastError?`<div class="red small">${s.lastError}</div>`:""}`;
     return;
   }
   const lines=TIMEFRAMES.map(tf=>{
@@ -2950,13 +2928,13 @@ function openAlertDetails(id){
   const level=row.alertLevel??row.level;
   const title=`${String(symbol).replace("USDT","/USDT")} alert details`;
   const marked=(tickerMap[symbol]||{}).lastPrice??row.lastMarkedPrice??row.price;
-  const pct=v=>v!=null&&Number.isFinite(Number(v))?`${Number(v).toFixed(2)}%`:"—";
+  const pct=v=>v!=null&&Number.isFinite(Number(v))?`${Number(v).toFixed(2)}%`:"â€”";
   openDetails(title,`<p class="detailsNote">${detailText(row.label||row.status,"Confirmed alert")} · ${detailText(row.timeframe)} · ${dir.toUpperCase()}</p><div class="detailsGrid">${detailItem("Alert entry",detailNumber(row.priceAtAlert??row.entry??row.price),"yellow")}${detailItem("Signal candle close",detailNumber(row.signalClosePrice))}${detailItem("Current / last mark",detailNumber(marked))}${detailItem("Reaction level",detailNumber(level))}${detailItem("RSI",row.rsi!=null?Math.round(row.rsi):"not recorded")}${detailItem("Relative volume",row.rvol!=null?`${Number(row.rvol).toFixed(2)}x`:"—")}${detailItem("Level timeframe",row.levelTf||"—")}${detailItem("1h trend",row.trend1h||"—")}${detailItem("4h trend",row.trend4h||"—")}${detailItem("Detected",row.detectedTime||new Date(row.detectedAt||row.time||Date.now()).toLocaleString())}${detailItem("Target",detailNumber(row.trkTarget??row.target),"green")}${detailItem("Planned TP",pct(row.plannedTargetPct),"green")}${detailItem("Initial stop",detailNumber(row.initialStop??row.trkStop),"red")}${detailItem("Current stop",detailNumber(row.currentStop??row.trkStop),"red")}${detailItem("Planned SL",pct(row.plannedStopPct),"red")}${detailItem("Planned net R:R",row.plannedNetRR!=null?`${Number(row.plannedNetRR).toFixed(2)}R`:"—")}${detailItem("Entry drift",row.entryDriftAtr!=null?`${Number(row.entryDriftAtr).toFixed(2)} ATR`:"—")}${detailItem("Breakeven",row.breakevenArmed?"armed":"not armed")}${detailItem("Outcome",row.outcome||"open")}</div>${chartEmbed(symbol)}`);
 }
 function openScannerDetails(){
   const s=serverScannerStatus||{};
   const date=v=>v?new Date(v).toLocaleString():"—";
-  openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
+  openDetails("Scanner details",`<p class="detailsNote">This is the shared server worker. All devices read the same alerts and history from the server database.</p><div class="detailsGrid">${detailItem("Status",s.running?"ONLINE":"OFFLINE",s.running?"green":"red")}${detailItem("Last heartbeat",date(s.lastHeartbeat))}${detailItem("Markets monitored",`${s.poolSize||0} perps`)}${detailItem("5m last scan",date(s.lastRun?.["5m"]))}${detailItem("15m last scan",date(s.lastRun?.["15m"]))}${detailItem("1h last scan",date(s.lastRun?.["1h"]))}${detailItem("4h last scan",date(s.lastRun?.["4h"]))}${detailItem("Rate limit",s.rateLimited?"cooling down":"clear")}${detailItem("Worker",s.workerId||"—")}</div>${s.lastError?`<p class="red">${s.lastError}</p>`:""}`);
 }
 function setAppPage(page){
   const worker=WORKER_RUNTIME;
@@ -3666,18 +3644,8 @@ async function syncServerScannerState(){
       fetch("/api/scanner/status"),fetch("/api/alerts/active"),fetch("/api/alerts/history"),fetch("/api/scanner/rejections"),fetch("/api/markets/overview")
     ]);
     serverScannerStatus=await statusRes.json();
-    // Timestamps are stored by the worker as UTC epoch/ISO values.  Format
-    // them only in the visitor's browser so every country sees its own zone.
-    const viewerTime=(row)=>{
-      const stamp=row?.detectedAt ?? row?.time;
-      const date=new Date(stamp);
-      return Number.isFinite(date.getTime())
-        ? date.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"medium"})
-        : "--";
-    };
-    const localize=(row)=>({ ...row, detectedTime:viewerTime(row) });
-    const active=((await activeRes.json()).alerts||[]).map(localize);
-    serverHistory=((await historyRes.json()).alerts||[]).map(localize);
+    const active=(await activeRes.json()).alerts||[];
+    serverHistory=(await historyRes.json()).alerts||[];
     serverRejections=(await rejectRes.json()).rejections||[];
     const market=await marketRes.json();
     assetPool=market.assetPool||[];
