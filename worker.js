@@ -27,7 +27,13 @@ export class ScannerWorker {
           "--disable-dev-shm-usage",
           "--disable-gpu",
           "--disable-extensions",
-          "--disable-background-networking"
+          "--disable-background-networking",
+          // Long-lived headless page drives the scan loop with setInterval.
+          // Chromium throttles timers in a backgrounded/occluded renderer, which
+          // can stall the scan cadence over hours. Keep timers at full rate.
+          "--disable-background-timer-throttling",
+          "--disable-renderer-backgrounding",
+          "--disable-backgrounding-occluded-windows"
         ]
       });
       this.page = await this.browser.newPage();

@@ -365,8 +365,15 @@ const TICKER_24H    = `${FAPI}/fapi/v1/ticker/24hr`;
 const KLINES_URL    = (s,i,l)=>`${FAPI}/fapi/v1/klines?symbol=${s}&interval=${i}&limit=${l}`;
 
 const DEFAULT_MIN_VOLUME_USDT = 350000;
-const TOP_POOL_SIZE = 400;
-const MAX_CONCURRENCY = 4;    // 4 parallel — fits 400 coins in ~35s/cycle
+const TOP_POOL_SIZE = 200;    // was 400, halved to stop the headless worker's renderer
+                              // crashing on the prime (see startScan's own note about
+                              // "renderer crashes during the 400-market prime"). This is
+                              // the main cause of the active-alert drought: a crash-looping
+                              // worker re-primes instead of scanning, so few fresh alerts
+                              // are generated while active alerts expire out. 200 keeps the
+                              // liquid, tradeable universe; raise it again once the worker
+                              // is proven stable (watch memory + /api/scanner/status).
+const MAX_CONCURRENCY = 4;    // 4 parallel, ~18s/cycle at 200 coins
 const API_DELAY_MS = 350;     // spacing between requests (keeps weight/min safe)
 
 /* ---- user settings (read live from the panel) ---- */
