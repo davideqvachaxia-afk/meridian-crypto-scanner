@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { spawn } from "node:child_process";
 import { ScannerStore } from "./scanner-store.js";
 
 const app = express();
@@ -141,6 +142,14 @@ async function alertTelegram(row) {
 
 const port = Number(process.env.PORT || 3000);
 const server = app.listen(port, "0.0.0.0", () => console.log(`Meridian is listening on ${port}`));
-async function close() { server.close(() => process.exit(0)); }
+const scannerProcess = spawn(process.execPath, [path.join(root, "scanner-service.js")], {
+  env: { ...process.env, SCANNER_WEB_URL: process.env.SCANNER_WEB_URL || `http://127.0.0.1:${port}` },
+  stdio: "inherit"
+});
+scannerProcess.on("error", error => console.error("Could not start scanner worker:", error.message));
+async function close() {
+  scannerProcess.kill("SIGTERM");
+  server.close(() => process.exit(0));
+}
 process.once("SIGINT", close); process.once("SIGTERM", close);
   
