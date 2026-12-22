@@ -31,11 +31,11 @@ app.get("/api/scanner/status", (_req, res) => {
     state: online ? status.state : "offline"
   });
 });
-app.get("/api/alerts/active", requireMember, (_req, res) => res.json({ alerts: scannerStore.active() }));
-app.get("/api/alerts/history", requireMember, (req, res) => res.json({ alerts: scannerStore.history(Math.min(Number(req.query.limit) || 500, 1000)) }));
-app.get("/api/scanner/rejections", requireMember, (req, res) => res.json({ rejections: scannerStore.rejections(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/alerts/active", (_req, res) => res.json({ alerts: scannerStore.active() }));
+app.get("/api/alerts/history", (req, res) => res.json({ alerts: scannerStore.history(Math.min(Number(req.query.limit) || 500, 1000)) }));
+app.get("/api/scanner/rejections", (req, res) => res.json({ rejections: scannerStore.rejections(Math.min(Number(req.query.limit) || 500, 1000)) }));
 app.get("/api/markets/overview", (_req, res) => res.json(scannerStore.market()));
-app.get("/api/scanner/events", requireMember, (req, res) => {
+app.get("/api/scanner/events", (req, res) => {
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
   const send = () => res.write(`event: scanner\\ndata: ${JSON.stringify({ status: scannerStore.status(), alerts: scannerStore.active() })}\\n\\n`);
   send();
